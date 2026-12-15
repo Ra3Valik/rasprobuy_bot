@@ -1,0 +1,30 @@
+import { tg } from '../api.ts'
+import { t } from '../i18n.ts'
+
+export const confirm = (message: string) =>
+  new Promise<boolean>(resolve => (tg?.showConfirm ? tg.showConfirm(message, resolve) : resolve(window.confirm(message))))
+
+export const alert = (message: string) => (tg?.showAlert ? tg.showAlert(message) : window.alert(message))
+
+export const showError = (e: unknown) => alert(e instanceof Error ? e.message : t.error)
+
+export const haptic = () => tg?.HapticFeedback?.selectionChanged()
+
+export const scoreClass = (s: number) => (s >= 8 ? 'good' : s >= 5 ? 'mid' : 'bad')
+
+export const fmtAvg = (x: number | null) => (x === null ? '—' : x.toFixed(1))
+
+export function Score({ value, avg }: { value: number | null | undefined; avg?: boolean }) {
+  if (value === null || value === undefined) return <span class="score none">—</span>
+  return <span class={`score ${scoreClass(value)}`}>{avg ? fmtAvg(value) : value}</span>
+}
+
+export const Skeleton = () => (
+  <>
+    <div class="skeleton" />
+    <div class="skeleton" />
+    <div class="skeleton" />
+  </>
+)
+
+export const Empty = ({ children }: { children: any }) => <p class="empty">{children}</p>

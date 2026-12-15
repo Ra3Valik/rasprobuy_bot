@@ -1,0 +1,31 @@
+{
+  "name": "rasprobuy",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "node --watch --experimental-strip-types src/index.ts",
+    "dev:web": "vite web",
+    "build": "vite build web && esbuild src/index.ts --bundle --platform=node --format=esm --target=node24 --outfile=dist/server.js",
+    "start": "node --max-old-space-size=64 dist/server.js",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "set-webhook": "node --experimental-strip-types scripts/set-webhook.ts"
+  },
+  "dependencies": {
+    "@hono/node-server": "^2.1.13",
+    "hono": "^5.0.3",
+    "preact": "^11.3.0",
+    "valibot": "^1.6.0"
+  },
+  "devDependencies": {
+    "@preact/preset-vite": "^2.10.6",
+    "@types/node": "^26.6.12",
+    "esbuild": "^0.28.2",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.4",
+    "vitest": "^5.1.2"
+  }
+}

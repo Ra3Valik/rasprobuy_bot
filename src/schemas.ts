@@ -1,0 +1,35 @@
+import * as v from 'valibot'
+import { LIMITS } from './limits.ts'
+
+const title = v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(LIMITS.title))
+const text = (max: number) => v.nullish(v.pipe(v.string(), v.trim(), v.maxLength(max)))
+const visibility = v.picklist(['public', 'private'])
+const emoji = v.nullish(v.pipe(v.string(), v.trim(), v.maxLength(16)))
+
+export const List = v.object({
+  title,
+  description: text(LIMITS.listDescription),
+  visibility: v.optional(visibility, 'private'),
+})
+export const ListPatch = v.object({
+  title: v.optional(title),
+  description: text(LIMITS.listDescription),
+  visibility: v.optional(visibility),
+  confirm: v.optional(v.boolean()),
+})
+
+export const Category = v.object({ title, emoji })
+export const CategoryPatch = v.object({
+  title: v.optional(title),
+  emoji,
+  position: v.optional(v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(1000))),
+})
+
+export const Item = v.object({ title, note: text(LIMITS.itemNote) })
+export const ItemPatch = v.object({
+  title: v.optional(title),
+  note: text(LIMITS.itemNote),
+  category_id: v.optional(v.pipe(v.number(), v.integer())),
+})
+
+export const Rating = v.object({ score: v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(10)) })

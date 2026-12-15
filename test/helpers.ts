@@ -1,0 +1,35 @@
+import { createHmac } from 'node:crypto'
+import { openDb } from '../src/db.ts'
+import { createApp } from '../src/app.ts'
+
+export const TOKEN = '123:test'
+
+export function sign(user: object, authDate = Math.floor(Date.now() / 1000), token = TOKEN) {
+  const p = new URLSearchParams({ auth_date: String(authDate), query_id: 'q', user: JSON.stringify(user) })
+  const check = [...p].sort(([a], [b]) => (a < b ? -1 : 1)).map(([k, v]) => `${k}=${v}`).join('\n')
+  const secret = createHmac('sha256', 'WebAppData').update(token).digest()
+  p.set('hash', createHmac('sha256', secret).update(check).digest('hex'))
+  return p.toString()
+}
+
+export function setup() {
+  const db = openDb(':memory:')
+  const app = createApp({ db, botToken: TOKEN, webhookSecret: 's3cret', publicUrl: 'https://x/' })
+  const req = (path: string, init: RequestInit = {}) => app.request(path, init)
+  // клиент от имени пользователя id
+  const as = (id: number) => {
+    const auth = { authorization: `tma ${sign({ id, first_name: `U${id}` })}` }
+    const call = async (method: string, path: string, body?: object) => {
+      const r = await req(`/api${path}`, { method, headers: { ...auth, 'content-type': 'application/json' }, body: body && JSON.stringify(body) })
+      return { status: r.status, body: (await r.json()) as any }
+    }
+    return {
+      get: (p: string) => call('GET', p),
+      post: (p: string, b: object = {}) => call('POST', p, b),
+      patch: (p: string, b: object) => call('PATCH', p, b),
+      put: (p: string, b: object) => call('PUT', p, b),
+      del: (p: string) => call('DELETE', p),
+    }
+  }
+  return { db, req, as }
+}

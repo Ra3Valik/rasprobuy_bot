@@ -1,0 +1,56 @@
+# Тесты на каждый push/PR; деплой на Alwaysdata при push в main.
+# Деплой включается переменной репозитория DEPLOY_ENABLED=true (Settings → Variables), секреты — см. README.
+name: CI/CD
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    concurrency: ${{ github.event_name == 'push' && 'deploy' || github.run_id }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+
+      - name: Выкатить на Alwaysdata
+        if: github.event_name == 'push' && github.ref_name == 'main' && vars.DEPLOY_ENABLED == 'true'
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          SSH_KEY: ${{ secrets.SSH_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+        run: |
+          for v in SSH_HOST SSH_USER SSH_KEY SSH_KNOWN_HOSTS; do
+            [ -n "${!v}" ] || { echo "::error::Секрет $v пуст — заведи его в Settings → Secrets and variables → Actions"; exit 1; }
+          done
+          mkdir -p ~/.ssh
+          echo "$SSH_KEY" > ~/.ssh/id_deploy && chmod 600 ~/.ssh/id_deploy
+          echo "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          SSH="ssh -i $HOME/.ssh/id_deploy"
+          $SSH "$SSH_USER@$SSH_HOST" mkdir -p rasprobuy
+          # .env и база (~/data) не трогаются: синхронизируем только эти две папки
+          rsync -az --delete -e "$SSH" dist/ "$SSH_USER@$SSH_HOST:rasprobuy/dist/"
+          rsync -az --delete -e "$SSH" migrations/ "$SSH_USER@$SSH_HOST:rasprobuy/migrations/"
+          # SSH-сервер и веб-сервер Alwaysdata — разные машины, перезапуск только через API
+          $SSH "$SSH_USER@$SSH_HOST" bash -s <<'EOF'
+            set -e
+            . ~/.deploy.env
+            curl -fsS -X POST --basic --user "$ALWAYSDATA_API_TOKEN account=$USER:" \
+              "https://api.alwaysdata.com/v1/site/$RASPROBUY_SITE_ID/restart/"
+            url=$(grep -E "^PUBLIC_URL=" ~/rasprobuy/.env | cut -d= -f2-)
+            for i in 1 2 3 4 5 6; do
+              sleep 5
+              curl -fs --max-time 20 "${url}health" >/dev/null && { echo "отвечает на /health (попытка $i)"; exit 0; }
+            done
+            echo "не отвечает на ${url}health"; exit 1
+          EOF

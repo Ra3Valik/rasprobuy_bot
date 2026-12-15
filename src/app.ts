@@ -1,0 +1,83 @@
+import { Hono, type Context } from 'hono'
+import { serveStatic } from '@hono/node-server/serve-static'
+import type { DB } from './db.ts'
+import { checkInitData } from './auth.ts'
+import { upsertUser, type User } from './core/users.ts'
+import { handleUpdate } from './bot/index.ts'
+import { AppError } from './core/errors.ts'
+import * as L from './core/lists.ts'
+import { setRating } from './core/ratings.ts'
+import * as S from './schemas.ts'
+import * as v from 'valibot'
+
+async function body<T extends v.GenericSchema>(c: Context, schema: T): Promise<v.InferOutput<T>> {
+  const r = v.safeParse(schema, await c.req.json().catch(() => undefined))
+  if (!r.success) throw new AppError(400, 'bad_request', `${v.getDotPath(r.issues[0]) ?? 'body'}: ${r.issues[0].message}`)
+  return r.output
+}
+
+export type Cfg = { db: DB; botToken: string; webhookSecret: string; publicUrl: string }
+type Env = { Variables: { user: User } }
+
+export const fail = (c: Context, status: 400 | 401 | 403 | 404 | 409 | 429 | 500, code: string, message = code) =>
+  c.json({ error: { code, message } }, status)
+
+export function createApp(cfg: Cfg) {
+  const app = new Hono<Env>()
+
+  app.onError((e, c) => {
+    if (e instanceof AppError) return fail(c, e.status, e.code, e.message)
+    console.error(e)
+    return fail(c, 500, 'internal')
+  })
+
+  app.get('/health', c => c.text('ok'))
+
+  app.post('/bot/webhook', async c => {
+    if (c.req.header('x-telegram-bot-api-secret-token') !== cfg.webhookSecret) return c.text('forbidden', 403)
+    // ошибка обработки не должна заставлять Telegram слать апдейт повторно
+    await handleUpdate(await c.req.json(), cfg).catch(e => console.error('bot:', e))
+    return c.text('ok')
+  })
+
+  const api = new Hono<Env>()
+  api.use(async (c, next) => {
+    c.header('Cache-Control', 'no-store')
+    const auth = c.req.header('authorization') ?? ''
+    const tgUser = auth.startsWith('tma ') ? checkInitData(auth.slice(4), cfg.botToken) : null
+    if (!tgUser) return fail(c, 401, 'unauthorized')
+    const user = upsertUser(cfg.db, tgUser)
+    if (user.is_banned) return fail(c, 403, 'banned')
+    c.set('user', user)
+    await next()
+  })
+  const db = cfg.db
+  const uid = (c: Context<Env>) => c.get('user').id
+  const id = (c: Context) => Number(c.req.param('id'))
+  const ok = (c: Context) => c.json({ ok: true })
+
+  api.get('/me', c => c.json(c.get('user')))
+
+  api.get('/lists', c => c.json(L.myLists(db, uid(c), c.req.query('scope') === 'shared' ? 'shared' : 'mine')))
+  api.post('/lists', async c => c.json(L.createList(db, uid(c), await body(c, S.List)), 201))
+  api.get('/lists/:pid', c => c.json(L.getList(db, c.req.param('pid'), uid(c))))
+  api.patch('/lists/:pid', async c => (L.updateList(db, c.req.param('pid'), uid(c), await body(c, S.ListPatch)), ok(c)))
+  api.delete('/lists/:pid', c => (L.deleteList(db, c.req.param('pid'), uid(c)), ok(c)))
+
+  api.post('/lists/:pid/categories', async c => c.json(L.createCategory(db, c.req.param('pid'), uid(c), await body(c, S.Category)), 201))
+  api.patch('/categories/:id', async c => (L.updateCategory(db, id(c), uid(c), await body(c, S.CategoryPatch)), ok(c)))
+  api.delete('/categories/:id', c => (L.deleteCategory(db, id(c), uid(c)), ok(c)))
+
+  api.post('/categories/:id/items', async c => c.json(L.createItem(db, id(c), uid(c), await body(c, S.Item)), 201))
+  api.patch('/items/:id', async c => (L.updateItem(db, id(c), uid(c), await body(c, S.ItemPatch)), ok(c)))
+  api.delete('/items/:id', c => (L.deleteItem(db, id(c), uid(c)), ok(c)))
+
+  api.put('/items/:id/rating', async c => c.json(setRating(db, id(c), uid(c), (await body(c, S.Rating)).score)))
+  api.delete('/items/:id/rating', c => c.json(setRating(db, id(c), uid(c), null)))
+
+  api.notFound(c => fail(c, 404, 'not_found'))
+  app.route('/api', api)
+
+  app.use('/*', serveStatic({ root: './dist/web' }))
+  return app
+}
