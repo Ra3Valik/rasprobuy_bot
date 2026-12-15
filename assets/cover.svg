@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360" viewBox="0 0 640 360">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#FF9A5A"/>
+      <stop offset="1" stop-color="#E5405E"/>
+    </linearGradient>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="8" stdDeviation="12" flood-color="#7a1a2c" flood-opacity="0.25"/>
+    </filter>
+  </defs>
+  <rect width="640" height="360" fill="url(#bg)"/>
+
+  <g font-family="Segoe UI, Arial, sans-serif" fill="#fff">
+    <text x="40" y="132" font-size="52" font-weight="800">Распробуй</text>
+    <text x="42" y="174" font-size="20" font-weight="600" opacity="0.95">Попробовал — оценил —</text>
+    <text x="42" y="200" font-size="20" font-weight="600" opacity="0.95">запомнил</text>
+    <text x="42" y="246" font-size="16" opacity="0.85">Списки с оценками от 1 до 10</text>
+    <text x="42" y="268" font-size="16" opacity="0.85">для себя, друзей и всех</text>
+  </g>
+
+  <!-- карточка списка -->
+  <g filter="url(#shadow)">
+    <rect x="368" y="56" width="236" height="248" rx="20" fill="#fff"/>
+  </g>
+  <g font-family="Segoe UI, Arial, sans-serif">
+    <text x="388" y="94" font-size="18" font-weight="800" fill="#1d1d1f">🎂 Торты</text>
+
+    <rect x="384" y="112" width="204" height="48" rx="12" fill="#f2f2f5"/>
+    <text x="398" y="142" font-size="15" fill="#1d1d1f">Наполеон</text>
+    <rect x="540" y="122" width="36" height="28" rx="8" fill="#2E9E4F"/>
+    <text x="558" y="142" font-size="16" font-weight="800" fill="#fff" text-anchor="middle">9</text>
+
+    <rect x="384" y="168" width="204" height="48" rx="12" fill="#f2f2f5"/>
+    <text x="398" y="198" font-size="15" fill="#1d1d1f">Медовик</text>
+    <rect x="540" y="178" width="36" height="28" rx="8" fill="#8a8a8e"/>
+    <text x="558" y="198" font-size="16" font-weight="800" fill="#fff" text-anchor="middle">6</text>
+
+    <rect x="384" y="224" width="204" height="48" rx="12" fill="#f2f2f5"/>
+    <text x="398" y="254" font-size="15" fill="#1d1d1f">Красный бархат</text>
+    <rect x="540" y="234" width="36" height="28" rx="8" fill="#E53935"/>
+    <text x="558" y="254" font-size="16" font-weight="800" fill="#fff" text-anchor="middle">3</text>
+  </g>
+</svg>

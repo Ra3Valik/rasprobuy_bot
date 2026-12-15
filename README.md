@@ -23,7 +23,14 @@ Mini App работает только внутри Telegram (нужен `initDa
 
 1. `/newbot` → имя «Распробуй», username `rasprobuy_bot`. Токен → `BOT_TOKEN`.
 2. `/newapp` → выбрать бота, название «Распробуй», короткое имя `app` (→ `APP_NAME` в `.env`), URL = `PUBLIC_URL`. Username бота → `BOT_USERNAME`. Ссылки на списки будут вида `t.me/rasprobuy_bot/app?startapp=l_<id>`.
-3. Кнопку меню и команды ставит `npm run set-webhook` (шаг 5).
+3. Аватарка: `/setuserpic` → [`assets/avatar.png`](assets/avatar.png) (640×640).
+4. Поля Mini App в `/newapp`:
+   - название: **Распробуй**
+   - описание: _Списки вкусного с оценками от 1 до 10: что понравилось, что нет — и чем поделиться с друзьями._
+   - картинка 640×360: [`assets/cover.png`](assets/cover.png). Её же можно поставить в `/setdescriptionpic` — она покажется в пустом чате над описанием.
+5. Имя, описание, короткое описание и команды: `npm run bot-profile` (тексты в `scripts/bot-profile.ts`). Кнопку меню ставит `npm run set-webhook` (раздел 5 ниже).
+
+Картинки нарисованы в SVG (`assets/*.svg`), PNG получены рендером в браузере в точном размере.
 
 ### 2. Канал-хранилище картинок
 
