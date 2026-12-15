@@ -12,11 +12,13 @@ export function sign(user: object, authDate = Math.floor(Date.now() / 1000), tok
   return p.toString()
 }
 
-export const authHeader = (id: number) => ({ authorization: `tma ${sign({ id, first_name: `U${id}` })}` })
+export const tgCalls: { method: string; body: any }[] = []
+
+export const authHeader =(id: number) => ({ authorization: `tma ${sign({ id, first_name: `U${id}` })}` })
 
 export function setup() {
   const db = openDb(':memory:')
-  const app = createApp({ db, botToken: TOKEN, webhookSecret: 's3cret', publicUrl: 'https://x/' })
+  const app = createApp({ db, botToken: TOKEN, webhookSecret: 's3cret', botUsername: 'test_bot', appName: 'app' })
   const req = (path: string, init: RequestInit = {}) => app.request(path, init)
   // клиент от имени пользователя id
   const as = (id: number) => {
@@ -33,5 +35,11 @@ export function setup() {
       del: (p: string) => call('DELETE', p),
     }
   }
-  return { db, req, as }
+  const webhook = (update: object) =>
+    req('/bot/webhook', { method: 'POST', body: JSON.stringify(update), headers: { 'x-telegram-bot-api-secret-token': 's3cret' } })
+  const start = (id: number, text: string) =>
+    webhook({ message: { text, from: { id, first_name: `U${id}` }, chat: { id, type: 'private' } } })
+  const press = (id: number, data: string) =>
+    webhook({ callback_query: { id: 'cb', data, from: { id, first_name: `U${id}` }, message: { chat: { id }, message_id: 1, text: 'msg' } } })
+  return { db, req, as, webhook, start, press }
 }

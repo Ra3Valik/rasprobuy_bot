@@ -8,7 +8,14 @@ export const alert = (message: string) => (tg?.showAlert ? tg.showAlert(message)
 
 export const showError = (e: unknown) => alert(e instanceof Error ? e.message : t.error)
 
-export const haptic = () => tg?.HapticFeedback?.selectionChanged()
+// Системное окно выбора чата Telegram
+export function shareLink(url: string, text: string) {
+  const share = `https://t.me/share/url?url=${encodeURIComponent(url)}&text=${encodeURIComponent(text)}`
+  if (tg?.openTelegramLink) tg.openTelegramLink(share)
+  else window.open(share, '_blank')
+}
+
+export const haptic =() => tg?.HapticFeedback?.selectionChanged()
 
 export const scoreClass = (s: number) => (s >= 8 ? 'good' : s >= 5 ? 'mid' : 'bad')
 

@@ -8,6 +8,7 @@ import { Empty, Skeleton } from './components/ui.tsx'
 import { ListsScreen } from './screens/lists.tsx'
 import { ListScreen } from './screens/list.tsx'
 import { CategoryForm, ItemForm, ListForm } from './screens/forms.tsx'
+import { FriendsScreen, MembersScreen } from './screens/friends.tsx'
 import './theme.css'
 
 tg?.ready()
@@ -25,18 +26,24 @@ type Entry = { s: Screen; v: number; key: number }
 let keySeq = 0
 const entry = (s: Screen): Entry => ({ s, v: 0, key: keySeq++ })
 
+// Куда открыть приложение: диплинк startapp=l_<pid> или ?list=<pid> / ?tab=friends из кнопок бота
+const query = new URLSearchParams(location.search)
+
 function initialStack(): Entry[] {
   const start: string | undefined = tg?.initDataUnsafe?.start_param
+  const pid = start?.startsWith('l_') ? start.slice(2) : query.get('list')
   const stack = [entry({ name: 'home' })]
-  if (start?.startsWith('l_')) stack.push(entry({ name: 'list', pid: start.slice(2) }))
+  if (pid) stack.push(entry({ name: 'list', pid }))
   return stack
 }
+
+type Tab = 'lists' | 'catalog' | 'friends'
 
 function App() {
   const [me, setMe] = useState<Me | null>(null)
   const [error, setError] = useState('')
   const [stack, setStack] = useState(initialStack)
-  const [tab, setTab] = useState<'lists' | 'catalog' | 'friends'>('lists')
+  const [tab, setTab] = useState<Tab>(query.get('tab') === 'friends' ? 'friends' : 'lists')
 
   const nav: Nav = {
     push: s => setStack(st => [...st, entry(s)]),
@@ -68,12 +75,12 @@ function App() {
   if (!me) return <Skeleton />
 
   const view = ({ s, v }: Entry) => {
-    const p = { nav, v }
+    const p = { nav, v, me }
     switch (s.name) {
       case 'home':
         return (
           <>
-            {tab === 'lists' ? <ListsScreen {...p} /> : <Empty>{t.soon}</Empty>}
+            {tab === 'lists' ? <ListsScreen {...p} /> : tab === 'friends' ? <FriendsScreen {...p} /> : <Empty>{t.soon}</Empty>}
             <nav class="tabs">
               {(['lists', 'catalog', 'friends'] as const).map(k => (
                 <button class={tab === k ? 'active' : ''} onClick={() => setTab(k)}>
@@ -84,13 +91,15 @@ function App() {
           </>
         )
       case 'list':
-        return <ListScreen {...p} pid={s.pid} me={me} />
+        return <ListScreen {...p} pid={s.pid} />
       case 'listForm':
         return <ListForm {...p} list={s.list} />
       case 'categoryForm':
         return <CategoryForm {...p} {...s} />
       case 'itemForm':
         return <ItemForm {...p} {...s} />
+      case 'members':
+        return <MembersScreen {...p} pid={s.pid} />
     }
   }
 

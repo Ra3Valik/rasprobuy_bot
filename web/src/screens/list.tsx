@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'preact/hooks'
-import { api, send, type ApiError, type Item, type ListFull, type Me, type Rating } from '../api.ts'
+import { api, send, type ApiError, type Item, type ListFull, type Rating } from '../api.ts'
 import { t } from '../i18n.ts'
 import type { ScreenProps } from '../nav.ts'
-import { confirm, Empty, haptic, Score, scoreClass, showError, Skeleton } from '../components/ui.tsx'
+import { confirm, Empty, haptic, Score, scoreClass, shareLink, showError, Skeleton } from '../components/ui.tsx'
 
 type Filter = 'all' | 'fav' | 'bad' | 'unrated'
 type Sort = 'own' | 'mine' | 'avg' | 'new'
@@ -24,7 +24,7 @@ const SORTS: Record<Sort, (a: Item, b: Item) => number> = {
 }
 const SORT_LABELS: Record<Sort, string> = { own: t.sortOwn, mine: t.sortMine, avg: t.sortAvg, new: t.sortNew }
 
-export function ListScreen({ nav, v, pid, me }: ScreenProps & { pid: string; me: Me }) {
+export function ListScreen({ nav, v, pid, me }: ScreenProps & { pid: string }) {
   const [data, setData] = useState<ListFull | null>(null)
   const [error, setError] = useState<ApiError | null>(null)
   const [q, setQ] = useState('')
@@ -105,6 +105,19 @@ export function ListScreen({ nav, v, pid, me }: ScreenProps & { pid: string; me:
           {t.by} {list.owner.first_name} · {list.visibility === 'public' ? t.public : t.private}
         </small>
         {list.description && <p>{list.description}</p>}
+        <div class="row head-actions">
+          <button
+            class="btn small secondary"
+            onClick={() => shareLink(`https://t.me/${me.bot.username}/${me.bot.app}?startapp=l_${pid}`, list.title)}
+          >
+            {t.share}
+          </button>
+          {list.visibility === 'private' && (
+            <button class="btn small secondary" onClick={() => nav.push({ name: 'members', pid })}>
+              {t.members} · {(data.members?.filter(m => m.status === 'active').length ?? 0) + 1}
+            </button>
+          )}
+        </div>
       </header>
 
       {items.length > 0 && (

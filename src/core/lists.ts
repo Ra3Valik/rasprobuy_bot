@@ -5,6 +5,7 @@ import { AppError } from './errors.ts'
 import { authorize, canEditItem, listByCategory, listByItem, listByPid, type ListRow } from './access.ts'
 import { emptyRating, people, ratingsFor } from './ratings.ts'
 import { dropImages, imageUrl } from './images.ts'
+import { members } from './members.ts'
 
 const now = () => Math.floor(Date.now() / 1000)
 const count = (db: DB, sql: string, ...args: (string | number)[]) => (db.prepare(sql).get(...args) as { n: number }).n
@@ -61,6 +62,7 @@ export function getList(db: DB, pid: string, userId: number) {
     list: { public_id: l.public_id, title: l.title, description: l.description, visibility: l.visibility, owner },
     role,
     people: l.visibility === 'private' ? people(db, l) : undefined,
+    members: l.visibility === 'private' ? members(db, l) : undefined,
     categories,
     items,
   }

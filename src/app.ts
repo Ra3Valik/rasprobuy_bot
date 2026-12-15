@@ -7,6 +7,8 @@ import { handleUpdate } from './bot/index.ts'
 import { TgError } from './telegram.ts'
 import { AppError } from './core/errors.ts'
 import * as L from './core/lists.ts'
+import * as M from './core/members.ts'
+import * as F from './core/friends.ts'
 import { setRating } from './core/ratings.ts'
 import { proxyImage, removeImage, setImage } from './core/images.ts'
 import { LIMITS } from './limits.ts'
@@ -20,7 +22,7 @@ async function body<T extends v.GenericSchema>(c: Context, schema: T): Promise<v
   return r.output
 }
 
-export type Cfg = { db: DB; botToken: string; webhookSecret: string; publicUrl: string }
+export type Cfg = { db: DB; botToken: string; webhookSecret: string; botUsername: string; appName: string }
 type Env = { Variables: { user: User } }
 
 export const fail = (c: Context, status: 400 | 401 | 403 | 404 | 409 | 429 | 500 | 502, code: string, message = code) =>
@@ -67,7 +69,18 @@ export function createApp(cfg: Cfg) {
   const id = (c: Context) => Number(c.req.param('id'))
   const ok = (c: Context) => c.json({ ok: true })
 
-  api.get('/me', c => c.json(c.get('user')))
+  // bot нужен клиенту для ссылок «Поделиться»: t.me/<username>/<app>?startapp=…
+  api.get('/me', c => c.json({ ...c.get('user'), bot: { username: cfg.botUsername, app: cfg.appName } }))
+
+  api.post('/lists/:pid/members', async c => (M.inviteMember(db, c.req.param('pid'), uid(c), (await body(c, S.Member)).userId), ok(c)))
+  api.post('/lists/:pid/accept', c => (M.acceptList(db, c.req.param('pid'), uid(c)), ok(c)))
+  api.post('/lists/:pid/decline', c => (M.declineList(db, c.req.param('pid'), uid(c)), ok(c)))
+  api.delete('/lists/:pid/members/:userId', c => (M.removeMember(db, c.req.param('pid'), uid(c), Number(c.req.param('userId'))), ok(c)))
+
+  api.get('/friends', c => c.json(F.listFriends(db, uid(c))))
+  api.post('/friends/invite', c => c.json({ link: `https://t.me/${cfg.botUsername}?start=f_${F.createInvite(db, uid(c))}` }))
+  api.post('/friends/:userId/accept', c => (F.acceptFriend(db, uid(c), Number(c.req.param('userId'))), ok(c)))
+  api.delete('/friends/:userId', c => (F.removeFriend(db, uid(c), Number(c.req.param('userId'))), ok(c)))
 
   api.get('/lists', c => c.json(L.myLists(db, uid(c), c.req.query('scope') === 'shared' ? 'shared' : 'mine')))
   api.post('/lists', async c => c.json(L.createList(db, uid(c), await body(c, S.List)), 201))

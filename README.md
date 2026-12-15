@@ -22,7 +22,7 @@ Mini App работает только внутри Telegram (нужен `initDa
 ### 1. BotFather
 
 1. `/newbot` → имя «Распробуй», username `rasprobuy_bot`. Токен → `BOT_TOKEN`.
-2. `/newapp` → выбрать бота, название «Распробуй», короткое имя `app`, URL = `PUBLIC_URL`. Ссылки на списки будут вида `t.me/rasprobuy_bot/app?startapp=l_<id>`.
+2. `/newapp` → выбрать бота, название «Распробуй», короткое имя `app` (→ `APP_NAME` в `.env`), URL = `PUBLIC_URL`. Username бота → `BOT_USERNAME`. Ссылки на списки будут вида `t.me/rasprobuy_bot/app?startapp=l_<id>`.
 3. Кнопку меню и команды ставит `npm run set-webhook` (шаг 5).
 
 ### 2. Канал-хранилище картинок

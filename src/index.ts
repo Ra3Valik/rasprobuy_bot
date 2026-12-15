@@ -8,7 +8,7 @@ try {
   process.loadEnvFile('.env')
 } catch {}
 
-for (const k of ['BOT_TOKEN', 'WEBHOOK_SECRET', 'PUBLIC_URL', 'IMG_SECRET', 'STORAGE_CHAT_ID']) {
+for (const k of ['BOT_TOKEN', 'BOT_USERNAME', 'WEBHOOK_SECRET', 'PUBLIC_URL', 'IMG_SECRET', 'STORAGE_CHAT_ID']) {
   if (!process.env[k]) throw new Error(`env ${k} is not set`)
 }
 
@@ -17,7 +17,8 @@ const app = createApp({
   db,
   botToken: process.env.BOT_TOKEN!,
   webhookSecret: process.env.WEBHOOK_SECRET!,
-  publicUrl: process.env.PUBLIC_URL!,
+  botUsername: process.env.BOT_USERNAME!,
+  appName: process.env.APP_NAME || 'app',
 })
 
 // IP и PORT выставляет Alwaysdata

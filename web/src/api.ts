@@ -29,7 +29,7 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
 export const send = <T>(method: string, path: string, body?: object) =>
   api<T>(path, { method, body: body && JSON.stringify(body) })
 
-export type Me = { id: number; username: string | null; first_name: string; lang: 'ru' | 'en' }
+export type Me = { id: number; username: string | null; first_name: string; lang: 'ru' | 'en'; bot: { username: string; app: string } }
 export type Visibility = 'public' | 'private'
 export type Role = 'owner' | 'member' | 'invited' | 'viewer' | 'none'
 
@@ -72,4 +72,15 @@ export type ListMeta = {
   owner: Person
 }
 
-export type ListFull = { list: ListMeta; role: Role; people?: Person[]; categories: Category[]; items: Item[] }
+export type Member = Person & { username: string | null; status: 'invited' | 'active' }
+export type Friend = Person & { username: string | null }
+export type Friends = { friends: Friend[]; incoming: Friend[]; outgoing: Friend[] }
+
+export type ListFull = {
+  list: ListMeta
+  role: Role
+  people?: Person[]
+  members?: Member[]
+  categories: Category[]
+  items: Item[]
+}
