@@ -3,6 +3,7 @@ import { upsertUser } from '../core/users.ts'
 import { AppError } from '../core/errors.ts'
 import { acceptFriend, removeFriend, requestByInvite } from '../core/friends.ts'
 import { acceptList, declineList } from '../core/members.ts'
+import { moderate } from '../core/reports.ts'
 import { tg } from '../telegram.ts'
 import { friendRequestKeyboard, openButton } from './notify.ts'
 
@@ -68,6 +69,9 @@ async function handleCallback(cb: any, { db }: BotCfg) {
     } else if (action === 'ld') {
       declineList(db, arg, me)
       result = 'Приглашение отклонено'
+    } else if (action === 'rh' || action === 'ri') {
+      moderate(db, me, arg, action === 'rh')
+      result = action === 'rh' ? '🙈 Список скрыт' : 'Жалобы закрыты'
     } else result = 'Неизвестная команда'
   } catch (e) {
     result = errorText(e)

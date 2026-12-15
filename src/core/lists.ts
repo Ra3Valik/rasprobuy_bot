@@ -59,7 +59,7 @@ export function getList(db: DB, pid: string, userId: number) {
       .all(l.id) as { id: number; image_unique_id: string | null }[]
   ).map(({ image_unique_id, ...i }) => ({ ...i, image: imageUrl(i.id, image_unique_id), ...(ratings.get(i.id) ?? emptyRating(l)) }))
   return {
-    list: { public_id: l.public_id, title: l.title, description: l.description, visibility: l.visibility, owner },
+    list: { public_id: l.public_id, title: l.title, description: l.description, visibility: l.visibility, owner, hidden: !!l.is_hidden },
     role,
     people: l.visibility === 'private' ? people(db, l) : undefined,
     members: l.visibility === 'private' ? members(db, l) : undefined,

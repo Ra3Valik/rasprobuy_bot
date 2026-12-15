@@ -2,7 +2,7 @@ import { useEffect, useState } from 'preact/hooks'
 import { api, send, type ApiError, type Item, type ListFull, type Rating } from '../api.ts'
 import { t } from '../i18n.ts'
 import type { ScreenProps } from '../nav.ts'
-import { confirm, Empty, haptic, Score, scoreClass, shareLink, showError, Skeleton } from '../components/ui.tsx'
+import { alert, choose, confirm, Empty, haptic, Score, scoreClass, shareLink, showError, Skeleton } from '../components/ui.tsx'
 
 type Filter = 'all' | 'fav' | 'bad' | 'unrated'
 type Sort = 'own' | 'mine' | 'avg' | 'new'
@@ -76,6 +76,20 @@ export function ListScreen({ nav, v, pid, me }: ScreenProps & { pid: string }) {
     }
   }
 
+  async function reportList() {
+    const reason = await choose(t.reportQuestion, [
+      { id: t.reportSpam, text: t.reportSpam },
+      { id: t.reportBad, text: t.reportBad, destructive: true },
+    ])
+    if (!reason) return
+    try {
+      await send('POST', `lists/${pid}/report`, { reason })
+      alert(t.reportThanks)
+    } catch (e) {
+      showError(e)
+    }
+  }
+
   const filtering = query !== '' || filter !== 'all'
   const shown = items
     .filter(i => FILTERS[filter](i.my) && (!query || `${i.title}\n${i.note ?? ''}`.toLowerCase().includes(query)))
@@ -105,6 +119,7 @@ export function ListScreen({ nav, v, pid, me }: ScreenProps & { pid: string }) {
           {t.by} {list.owner.first_name} · {list.visibility === 'public' ? t.public : t.private}
         </small>
         {list.description && <p>{list.description}</p>}
+        {list.hidden && <p class="banner">{t.hiddenByModerator}</p>}
         <div class="row head-actions">
           <button
             class="btn small secondary"
@@ -112,6 +127,11 @@ export function ListScreen({ nav, v, pid, me }: ScreenProps & { pid: string }) {
           >
             {t.share}
           </button>
+          {list.visibility === 'public' && role !== 'owner' && (
+            <button class="btn small danger" onClick={reportList}>
+              {t.report}
+            </button>
+          )}
           {list.visibility === 'private' && (
             <button class="btn small secondary" onClick={() => nav.push({ name: 'members', pid })}>
               {t.members} · {(data.members?.filter(m => m.status === 'active').length ?? 0) + 1}

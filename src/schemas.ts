@@ -35,3 +35,5 @@ export const ItemPatch = v.object({
 export const Rating = v.object({ score: v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(10)) })
 
 export const Member = v.object({ userId: v.pipe(v.number(), v.integer()) })
+
+export const Report = v.object({ reason: v.nullish(v.pipe(v.string(), v.trim(), v.maxLength(200))) })

@@ -6,7 +6,17 @@ export const confirm = (message: string) =>
 
 export const alert = (message: string) => (tg?.showAlert ? tg.showAlert(message) : window.alert(message))
 
-export const showError = (e: unknown) => alert(e instanceof Error ? e.message : t.error)
+// Системный попап Telegram с вариантами (до двух) и «Отмена»; null — отмена
+export const choose = (message: string, options: { id: string; text: string; destructive?: boolean }[]) =>
+  new Promise<string | null>(resolve => {
+    if (!tg?.showPopup) return resolve(window.confirm(message) ? options[0].id : null)
+    tg.showPopup(
+      { message, buttons: [...options.map(o => ({ id: o.id, type: o.destructive ? 'destructive' : 'default', text: o.text })), { type: 'cancel' }] },
+      (id: string) => resolve(id || null),
+    )
+  })
+
+export const showError =(e: unknown) => alert(e instanceof Error ? e.message : t.error)
 
 // Системное окно выбора чата Telegram
 export function shareLink(url: string, text: string) {

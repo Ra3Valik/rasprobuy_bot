@@ -12,6 +12,8 @@ export function openDb(path: string): DB {
   if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true })
   const db = new DatabaseSync(path)
   db.exec('PRAGMA foreign_keys = ON; PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 5000;')
+  // встроенные lower() и LIKE без учёта регистра работают только для латиницы
+  db.function('ulower', { deterministic: true }, s => (typeof s === 'string' ? s.toLowerCase() : s))
   migrate(db)
   return db
 }

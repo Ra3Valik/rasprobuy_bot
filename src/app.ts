@@ -9,6 +9,8 @@ import { AppError } from './core/errors.ts'
 import * as L from './core/lists.ts'
 import * as M from './core/members.ts'
 import * as F from './core/friends.ts'
+import { catalog } from './core/catalog.ts'
+import { report } from './core/reports.ts'
 import { setRating } from './core/ratings.ts'
 import { proxyImage, removeImage, setImage } from './core/images.ts'
 import { LIMITS } from './limits.ts'
@@ -77,7 +79,13 @@ export function createApp(cfg: Cfg) {
   api.post('/lists/:pid/decline', c => (M.declineList(db, c.req.param('pid'), uid(c)), ok(c)))
   api.delete('/lists/:pid/members/:userId', c => (M.removeMember(db, c.req.param('pid'), uid(c), Number(c.req.param('userId'))), ok(c)))
 
-  api.get('/friends', c => c.json(F.listFriends(db, uid(c))))
+  api.get('/catalog', c => {
+    const sort = c.req.query('sort') === 'popular' ? 'popular' : 'new'
+    return c.json(catalog(db, { q: c.req.query('q')?.slice(0, LIMITS.title), sort, cursor: c.req.query('cursor') }))
+  })
+  api.post('/lists/:pid/report', async c => (report(db, c.req.param('pid'), uid(c), (await body(c, S.Report)).reason), ok(c)))
+
+  api.get('/friends',c => c.json(F.listFriends(db, uid(c))))
   api.post('/friends/invite', c => c.json({ link: `https://t.me/${cfg.botUsername}?start=f_${F.createInvite(db, uid(c))}` }))
   api.post('/friends/:userId/accept', c => (F.acceptFriend(db, uid(c), Number(c.req.param('userId'))), ok(c)))
   api.delete('/friends/:userId', c => (F.removeFriend(db, uid(c), Number(c.req.param('userId'))), ok(c)))

@@ -470,3 +470,24 @@ h2.first {
 .invites {
   margin-bottom: 24px;
 }
+
+.banner {
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--secondary-bg);
+  color: var(--bad);
+  font-size: 14px;
+}
+
+.catalog-toolbar {
+  margin: 12px 0;
+}
+
+.catalog-toolbar .segmented {
+  margin-top: 0;
+}
+
+.input:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}

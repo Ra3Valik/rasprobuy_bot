@@ -9,6 +9,7 @@ import { ListsScreen } from './screens/lists.tsx'
 import { ListScreen } from './screens/list.tsx'
 import { CategoryForm, ItemForm, ListForm } from './screens/forms.tsx'
 import { FriendsScreen, MembersScreen } from './screens/friends.tsx'
+import { CatalogScreen } from './screens/catalog.tsx'
 import './theme.css'
 
 tg?.ready()
@@ -80,7 +81,7 @@ function App() {
       case 'home':
         return (
           <>
-            {tab === 'lists' ? <ListsScreen {...p} /> : tab === 'friends' ? <FriendsScreen {...p} /> : <Empty>{t.soon}</Empty>}
+            {tab === 'lists' ? <ListsScreen {...p} /> : tab === 'friends' ? <FriendsScreen {...p} /> : <CatalogScreen {...p} />}
             <nav class="tabs">
               {(['lists', 'catalog', 'friends'] as const).map(k => (
                 <button class={tab === k ? 'active' : ''} onClick={() => setTab(k)}>

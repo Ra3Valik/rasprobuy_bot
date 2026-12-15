@@ -70,7 +70,11 @@ export type ListMeta = {
   description: string | null
   visibility: Visibility
   owner: Person
+  hidden: boolean
 }
+
+export type CatalogCard = { public_id: string; title: string; description: string | null; owner_name: string; items: number; votes: number }
+export type CatalogPage = { lists: CatalogCard[]; next: string | null }
 
 export type Member = Person & { username: string | null; status: 'invited' | 'active' }
 export type Friend = Person & { username: string | null }
