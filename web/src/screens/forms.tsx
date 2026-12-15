@@ -1,8 +1,8 @@
-import { useState } from 'preact/hooks'
+import { useEffect, useState } from 'preact/hooks'
 import { api, send, type Category, type Item, type ListMeta, type Visibility } from '../api.ts'
 import { t } from '../i18n.ts'
 import type { ScreenProps } from '../nav.ts'
-import { compressImage, confirm, showError } from '../components/ui.tsx'
+import { compressImage, confirm, Rate, showError } from '../components/ui.tsx'
 
 // Обёртка: блокирует кнопки на время запроса и показывает ошибку
 function useBusy() {
@@ -152,6 +152,9 @@ export function ItemForm({ nav, categories, categoryId, item }: ScreenProps & { 
   const [busy, run] = useBusy()
   const [preview, setPreview] = useState(item?.image ?? null)
   const [file, setFile] = useState<Blob | null>(null)
+  const [url, setUrl] = useState<string | null>(null) // картинка из поиска
+  const [score, setScore] = useState(item?.my ?? null)
+  const [searching, setSearching] = useState(false)
 
   const pick = (input: HTMLInputElement) =>
     run(async () => {
@@ -160,6 +163,7 @@ export function ItemForm({ nav, categories, categoryId, item }: ScreenProps & { 
       if (!f) return
       const blob = await compressImage(f)
       setFile(blob)
+      setUrl(null)
       setPreview(URL.createObjectURL(blob))
     })
 
@@ -168,9 +172,12 @@ export function ItemForm({ nav, categories, categoryId, item }: ScreenProps & { 
       let id = item?.id
       if (id) await send('PATCH', `items/${id}`, { title, note, category_id: cat })
       else id = (await send<Item>('POST', `categories/${cat}/items`, { title, note })).id
-      // вариант уже сохранён: ошибку картинки показываем, но с формы уходим, чтобы не создать дубль
+      // вариант уже сохранён: ошибки оценки и картинки показываем, но с формы уходим, чтобы не создать дубль
       try {
-        if (file) {
+        if (score !== (item?.my ?? null))
+          await (score === null ? send('DELETE', `items/${id}/rating`) : send('PUT', `items/${id}/rating`, { score }))
+        if (url) await send('POST', `items/${id}/image-url`, { url })
+        else if (file) {
           const form = new FormData()
           form.set('image', file, 'photo.jpg')
           await api(`items/${id}/image`, { method: 'POST', body: form })
@@ -207,20 +214,86 @@ export function ItemForm({ nav, categories, categoryId, item }: ScreenProps & { 
             onClick={() => {
               setPreview(null)
               setFile(null)
+              setUrl(null)
             }}
           >
             {t.removePhoto}
           </button>
         </div>
+      ) : searching ? (
+        <PicSearch
+          initial={title}
+          onPick={(thumb, full) => {
+            setPreview(thumb)
+            setUrl(full)
+            setFile(null)
+            setSearching(false)
+          }}
+        />
       ) : (
-        <label class="btn secondary wide">
-          {t.addPhoto}
-          <input type="file" accept="image/*" hidden onChange={e => pick(e.currentTarget)} />
-        </label>
+        <div class="row">
+          <label class="btn secondary">
+            {t.addPhoto}
+            <input type="file" accept="image/*" hidden onChange={e => pick(e.currentTarget)} />
+          </label>
+          <button class="btn secondary" onClick={() => setSearching(true)}>
+            {t.findPhoto}
+          </button>
+        </div>
       )}
+      {/* не <label>: клик по подписи нажал бы первую кнопку */}
+      <div class="field">
+        <span>{t.yourScore}</span>
+        <Rate value={score} onPick={setScore} />
+      </div>
       <button class="btn wide" disabled={busy || !title.trim()} onClick={save}>
         {t.save}
       </button>
     </main>
+  )
+}
+
+type Pic = { thumb: string; full: string }
+
+// Поиск идёт из браузера прямо в Wikimedia Commons: наш сервер не тратит ни запросов, ни трафика.
+// Выбранную картинку Telegram потом сам скачает по ссылке (POST items/:id/image-url).
+async function searchPics(q: string): Promise<Pic[]> {
+  const p = new URLSearchParams({
+    action: 'query', format: 'json', origin: '*', generator: 'search', gsrnamespace: '6',
+    gsrsearch: `${q} filetype:bitmap`, gsrlimit: '18', prop: 'imageinfo', iiprop: 'url|mime', iiurlwidth: '330',
+  })
+  const j = await (await fetch(`https://commons.wikimedia.org/w/api.php?${p}`)).json()
+  return (Object.values(j.query?.pages ?? {}) as any[])
+    .sort((a, b) => a.index - b.index)
+    .map(page => page.imageinfo?.[0])
+    .filter(i => i?.thumburl && /jpeg|png|webp/.test(i.mime))
+    .map(i => ({ thumb: i.thumburl, full: i.responsiveUrls?.['2'] ?? i.thumburl }))
+}
+
+function PicSearch({ initial, onPick }: { initial: string; onPick: (thumb: string, full: string) => void }) {
+  const [q, setQ] = useState(initial)
+  const [pics, setPics] = useState<Pic[] | null>(null)
+  useEffect(() => {
+    if (!q.trim()) return setPics([])
+    let live = true
+    const h = setTimeout(() => searchPics(q.trim()).then(r => live && setPics(r), showError), 400)
+    return () => {
+      live = false
+      clearTimeout(h)
+    }
+  }, [q])
+  return (
+    <div>
+      <input class="input" type="search" placeholder={t.photoSearch} value={q} onInput={e => setQ(e.currentTarget.value)} />
+      <small class="hint">{t.photoSource}</small>
+      {pics?.length === 0 && <p class="hint">{t.nothingFound}</p>}
+      <div class="pics">
+        {pics?.map(p => (
+          <button onClick={() => onPick(p.thumb, p.full)}>
+            <img src={p.thumb} alt="" loading="lazy" />
+          </button>
+        ))}
+      </div>
+    </div>
   )
 }

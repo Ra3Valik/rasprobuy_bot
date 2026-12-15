@@ -40,6 +40,17 @@ export function Score({ value, avg }: { value: number | null | undefined; avg?: 
   return <span class={`score ${scoreClass(value)}`}>{avg ? fmtAvg(value) : value}</span>
 }
 
+// Оценка 1–10; повторное нажатие на выбранную снимает её
+export const Rate = ({ value, onPick }: { value: number | null; onPick: (n: number | null) => void }) => (
+  <div class="rate">
+    {Array.from({ length: 10 }, (_, k) => k + 1).map(n => (
+      <button type="button" class={value === n ? `on ${scoreClass(n)}` : ''} onClick={() => (haptic(), onPick(value === n ? null : n))}>
+        {n}
+      </button>
+    ))}
+  </div>
+)
+
 export const Skeleton = () => (
   <>
     <div class="skeleton" />

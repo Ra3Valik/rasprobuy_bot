@@ -1,4 +1,3 @@
-import { statSync } from 'node:fs'
 import type { DB } from '../db.ts'
 import { tg } from '../telegram.ts'
 
@@ -33,25 +32,23 @@ export function alertError(where: string, e: unknown) {
 
 const DAY = 86_400
 
-export function stats(db: DB, dbPath?: string, now = Math.floor(Date.now() / 1000)) {
+export function stats(db: DB, now = Math.floor(Date.now() / 1000)) {
   const n = (sql: string, ...p: number[]) => (db.prepare(sql).get(...p) as { n: number }).n
   const users = (col: string, days: number) => n(`SELECT COUNT(*) n FROM users WHERE ${col} > ?`, now - days * DAY)
   const mb = (b: number) => `${(b / 1024 / 1024).toFixed(1)} МБ`
-  let dbSize = ''
-  try {
-    if (dbPath) dbSize = mb(statSync(dbPath).size)
-  } catch {}
+  // размер по страницам, а не по файлу: свежие изменения лежат в WAL
+  const pages = (db.prepare('SELECT page_count * page_size n FROM pragma_page_count(), pragma_page_size()').get() as { n: number }).n
   return [
     '📊 Статистика',
     `👤 Пользователи: ${n('SELECT COUNT(*) n FROM users')}`,
     `   новых за сутки / неделю: ${users('created_at', 1)} / ${users('created_at', 7)}`,
     `   активных за сутки / неделю: ${users('last_seen_at', 1)} / ${users('last_seen_at', 7)}`,
     `   заблокировали бота: ${n('SELECT COUNT(*) n FROM users WHERE notify = 0')}`,
-    `📋 Списки: ${n('SELECT COUNT(*) n FROM lists')} (открытых ${n("SELECT COUNT(*) n FROM lists WHERE visibility = 'public'")}, скрытых ${n('SELECT COUNT(*) n FROM lists WHERE is_hidden = 1')})`,
+    `📋 Списки: ${n('SELECT COUNT(*) n FROM lists')} (открытых ${n("SELECT COUNT(*) n FROM lists WHERE visibility = 'public'")}, закрытых ${n("SELECT COUNT(*) n FROM lists WHERE visibility = 'private'")}, скрытых ${n('SELECT COUNT(*) n FROM lists WHERE is_hidden = 1')})`,
     `🍰 Варианты: ${n('SELECT COUNT(*) n FROM items')}, с фото ${n('SELECT COUNT(*) n FROM items WHERE image_file_id IS NOT NULL')}`,
     `⭐ Оценки: ${n('SELECT COUNT(*) n FROM ratings')}, за сутки ${n('SELECT COUNT(*) n FROM ratings WHERE updated_at > ?', now - DAY)}`,
     `👥 Дружбы: ${n("SELECT COUNT(*) n FROM friendships WHERE status = 'accepted'")}`,
     `⚠️ Открытые жалобы: ${n('SELECT COUNT(DISTINCT list_id) n FROM reports')}`,
-    `🖥 Память: ${mb(process.memoryUsage().rss)}${dbSize && `, база: ${dbSize}`}, аптайм: ${(process.uptime() / 3600).toFixed(1)} ч`,
+    `🖥 Память: ${mb(process.memoryUsage().rss)}, база: ${mb(pages)}, аптайм: ${(process.uptime() / 3600).toFixed(1)} ч`,
   ].join('\n')
 }

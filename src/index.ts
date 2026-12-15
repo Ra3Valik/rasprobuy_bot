@@ -21,7 +21,6 @@ const dbPath = process.env.DB_PATH ?? join(homedir(), 'data', 'rasprobuy.db')
 const db = openDb(dbPath)
 const app = createApp({
   db,
-  dbPath,
   botToken: process.env.BOT_TOKEN!,
   webhookSecret: process.env.WEBHOOK_SECRET!,
   botUsername: process.env.BOT_USERNAME!,

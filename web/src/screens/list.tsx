@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useState } from 'preact/hooks'
 import { api, send, type ApiError, type Item, type ListFull, type Rating } from '../api.ts'
 import { t } from '../i18n.ts'
 import type { ScreenProps } from '../nav.ts'
-import { alert, choose, confirm, Empty, haptic, overlay, Score, scoreClass, shareLink, showError, Skeleton } from '../components/ui.tsx'
+import { alert, choose, confirm, Empty, overlay, Rate, Score, shareLink, showError, Skeleton } from '../components/ui.tsx'
 
 type Filter = 'all' | 'fav' | 'bad' | 'unrated'
 type Sort = 'own' | 'mine' | 'avg' | 'new'
@@ -52,9 +52,7 @@ export function ListScreen({ nav, v, pid, me }: ScreenProps & { pid: string }) {
   const patchItem = (id: number, p: Partial<Item>) =>
     setData(d => d && { ...d, items: d.items.map(i => (i.id === id ? { ...i, ...p } : i)) })
 
-  async function rate(item: Item, score: number) {
-    const next = item.my === score ? null : score // повторное нажатие снимает оценку
-    haptic()
+  async function rate(item: Item, next: number | null) {
     patchItem(item.id, { my: next })
     try {
       const path = `items/${item.id}/rating`
@@ -118,7 +116,7 @@ export function ListScreen({ nav, v, pid, me }: ScreenProps & { pid: string }) {
         <small class="hint">
           {t.by} {list.owner.first_name} · {list.visibility === 'public' ? t.public : t.private}
         </small>
-        {list.description && <p>{list.description}</p>}
+        {list.description && <p class="pre">{list.description}</p>}
         {list.hidden && <p class="banner">{t.hiddenByModerator}</p>}
         <div class="row head-actions">
           <button
@@ -233,7 +231,7 @@ function ItemSheet(p: {
   item: Item
   data: ListFull
   canEdit: boolean
-  onRate: (n: number) => void
+  onRate: (n: number | null) => void
   onClose: () => void
   onEdit: () => void
   onDelete: () => void
@@ -250,13 +248,7 @@ function ItemSheet(p: {
         {item.image && <img class="photo" src={item.image} alt="" />}
         <h2>{item.title}</h2>
         {item.note && <p class="note">{item.note}</p>}
-        <div class="rate">
-          {Array.from({ length: 10 }, (_, k) => k + 1).map(n => (
-            <button class={item.my === n ? `on ${scoreClass(n)}` : ''} onClick={() => p.onRate(n)}>
-              {n}
-            </button>
-          ))}
-        </div>
+        <Rate value={item.my} onPick={p.onRate} />
         {data.list.visibility === 'public' ? (
           <>
             <Row label={`${t.author} (${data.list.owner.first_name})`}>

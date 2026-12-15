@@ -25,7 +25,7 @@ async function body<T extends v.GenericSchema>(c: Context, schema: T): Promise<v
   return r.output
 }
 
-export type Cfg = { db: DB; dbPath?: string; botToken: string; webhookSecret: string; botUsername: string; appName: string; rateLimit?: number }
+export type Cfg = { db: DB; botToken: string; webhookSecret: string; botUsername: string; appName: string; rateLimit?: number }
 type Env = { Variables: { user: User } }
 
 export const fail = (c: Context, status: 400 | 401 | 403 | 404 | 409 | 429 | 500 | 502, code: string, message = code) =>
@@ -119,6 +119,7 @@ export function createApp(cfg: Cfg) {
     if (!(file instanceof File)) throw new AppError(400, 'bad_request', 'image: file expected')
     return c.json(await setImage(db, id(c), uid(c), file))
   })
+  api.post('/items/:id/image-url', async c => c.json(await setImage(db, id(c), uid(c), (await body(c, S.ImageUrl)).url)))
   api.delete('/items/:id/image', c => (removeImage(db, id(c), uid(c)), ok(c)))
 
   api.put('/items/:id/rating', async c => c.json(setRating(db, id(c), uid(c), (await body(c, S.Rating)).score)))

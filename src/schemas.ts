@@ -37,4 +37,8 @@ export const Rating = v.object({ score: v.pipe(v.number(), v.integer(), v.minVal
 export const Member = v.object({ userId: v.pipe(v.number(), v.integer()) })
 
 export const Report = v.object({ reason: v.nullish(v.pipe(v.string(), v.trim(), v.maxLength(200))) })
+// картинки из поиска Wikimedia Commons; другие адреса не принимаем
+export const ImageUrl = v.object({
+  url: v.pipe(v.string(), v.maxLength(1000), v.regex(/^https:\/\/(upload|thumb)\.wikimedia\.org\//)),
+})
 export const Me = v.object({ lang: v.picklist(['ru', 'en']) })

@@ -9,13 +9,17 @@ import { itemAccess } from './lists.ts'
 
 const TYPES = ['image/jpeg', 'image/png', 'image/webp']
 
-export async function setImage(db: DB, itemId: number, userId: number, file: File) {
+// photo — загруженный файл или ссылка: по ссылке Telegram скачивает картинку сам, мимо нашего сервера
+export async function setImage(db: DB, itemId: number, userId: number, photo: File | string) {
   const { item } = itemAccess(db, itemId, userId)
-  if (!TYPES.includes(file.type)) throw new AppError(400, 'bad_image_type')
-  if (file.size > LIMITS.imageBytes) throw new AppError(400, 'image_too_large')
   const form = new FormData()
   form.set('chat_id', process.env.STORAGE_CHAT_ID!)
-  form.set('photo', file, file.name || 'photo.jpg')
+  if (typeof photo === 'string') form.set('photo', photo)
+  else {
+    if (!TYPES.includes(photo.type)) throw new AppError(400, 'bad_image_type')
+    if (photo.size > LIMITS.imageBytes) throw new AppError(400, 'image_too_large')
+    form.set('photo', photo, photo.name || 'photo.jpg')
+  }
   form.set('disable_notification', 'true')
   const msg = await tg<{ message_id: number; photo: { file_id: string; file_unique_id: string }[] }>('sendPhoto', form)
   const big = msg.photo[msg.photo.length - 1] // размеры идут по возрастанию

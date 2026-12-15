@@ -108,3 +108,19 @@ describe('signed url', () => {
     expect(checkImageUrl(5, 'other', Number(exp), sig, evening)).toBe(false) // картинку заменили
   })
 })
+
+describe('image by url', () => {
+  it('only Wikimedia links, Telegram downloads by url', async () => {
+    const t = setup()
+    const a = t.as(1)
+    const { public_id } = (await a.post('/lists', { title: 'L' })).body
+    const cat = (await a.post(`/lists/${public_id}/categories`, { title: 'C' })).body.id
+    const item = (await a.post(`/categories/${cat}/items`, { title: 'I' })).body.id
+    expect((await a.post(`/items/${item}/image-url`, { url: 'https://evil.example/x.jpg' })).status).toBe(400)
+    expect((await t.as(2).post(`/items/${item}/image-url`, { url: 'https://upload.wikimedia.org/a.jpg' })).status).toBe(403)
+    calls.length = 0
+    await a.post(`/items/${item}/image-url`, { url: 'https://upload.wikimedia.org/a.jpg' })
+    const call = calls.find(c => c.method === 'sendPhoto')!
+    expect(call.body.photo).toBe('https://upload.wikimedia.org/a.jpg')
+  })
+})

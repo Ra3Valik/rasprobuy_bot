@@ -8,7 +8,7 @@ import { alertError, isAdmin, stats } from '../core/admin.ts'
 import { tg } from '../telegram.ts'
 import { friendRequestKeyboard, openButton } from './notify.ts'
 
-export type BotCfg = { db: DB; dbPath?: string }
+export type BotCfg = { db: DB }
 
 const HELP = 'Распробуй хранит списки того, что вы пробовали, с оценками от 1 до 10. Делитесь ими с друзьями или со всеми.'
 
@@ -46,7 +46,7 @@ export async function handleUpdate(update: any, cfg: BotCfg) {
       return send(errorText(e), [[openButton('Открыть Распробуй')]])
     }
   }
-  if (cmd.startsWith('/stats') && isAdmin(msg.from.id)) return send(stats(db, cfg.dbPath))
+  if (cmd.startsWith('/stats') && isAdmin(msg.from.id)) return send(stats(db))
   if (cmd.startsWith('/friends')) return send('Ваши друзья и запросы:', [[openButton('Открыть друзей', '?tab=friends')]])
   const text = cmd.startsWith('/help') ? HELP : `Привет! ${HELP}`
   return send(text, [[openButton('Открыть Распробуй')]])
