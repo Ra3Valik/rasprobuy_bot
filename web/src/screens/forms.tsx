@@ -1,8 +1,8 @@
 import { useState } from 'preact/hooks'
-import { send, type Category, type Item, type ListMeta, type Visibility } from '../api.ts'
+import { api, send, type Category, type Item, type ListMeta, type Visibility } from '../api.ts'
 import { t } from '../i18n.ts'
 import type { ScreenProps } from '../nav.ts'
-import { confirm, showError } from '../components/ui.tsx'
+import { compressImage, confirm, showError } from '../components/ui.tsx'
 
 // Обёртка: блокирует кнопки на время запроса и показывает ошибку
 function useBusy() {
@@ -150,11 +150,34 @@ export function ItemForm({ nav, categories, categoryId, item }: ScreenProps & { 
   const [note, setNote] = useState(item?.note ?? '')
   const [cat, setCat] = useState(categoryId)
   const [busy, run] = useBusy()
+  const [preview, setPreview] = useState(item?.image ?? null)
+  const [file, setFile] = useState<Blob | null>(null)
+
+  const pick = (input: HTMLInputElement) =>
+    run(async () => {
+      const f = input.files?.[0]
+      input.value = ''
+      if (!f) return
+      const blob = await compressImage(f)
+      setFile(blob)
+      setPreview(URL.createObjectURL(blob))
+    })
 
   const save = () =>
     run(async () => {
-      if (item) await send('PATCH', `items/${item.id}`, { title, note, category_id: cat })
-      else await send('POST', `categories/${cat}/items`, { title, note })
+      let id = item?.id
+      if (id) await send('PATCH', `items/${id}`, { title, note, category_id: cat })
+      else id = (await send<Item>('POST', `categories/${cat}/items`, { title, note })).id
+      // вариант уже сохранён: ошибку картинки показываем, но с формы уходим, чтобы не создать дубль
+      try {
+        if (file) {
+          const form = new FormData()
+          form.set('image', file, 'photo.jpg')
+          await api(`items/${id}/image`, { method: 'POST', body: form })
+        } else if (item?.image && !preview) await send('DELETE', `items/${id}/image`)
+      } catch (e) {
+        showError(e)
+      }
       nav.back()
     })
 
@@ -176,6 +199,25 @@ export function ItemForm({ nav, categories, categoryId, item }: ScreenProps & { 
       <Field label={t.note}>
         <textarea class="input" maxLength={500} rows={4} value={note} onInput={e => setNote(e.currentTarget.value)} />
       </Field>
+      {preview ? (
+        <div class="photo-edit">
+          <img class="photo" src={preview} alt="" />
+          <button
+            class="btn small danger"
+            onClick={() => {
+              setPreview(null)
+              setFile(null)
+            }}
+          >
+            {t.removePhoto}
+          </button>
+        </div>
+      ) : (
+        <label class="btn secondary wide">
+          {t.addPhoto}
+          <input type="file" accept="image/*" hidden onChange={e => pick(e.currentTarget)} />
+        </label>
+      )}
       <button class="btn wide" disabled={busy || !title.trim()} onClick={save}>
         {t.save}
       </button>

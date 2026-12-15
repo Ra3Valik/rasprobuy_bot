@@ -12,13 +12,15 @@ export function sign(user: object, authDate = Math.floor(Date.now() / 1000), tok
   return p.toString()
 }
 
+export const authHeader = (id: number) => ({ authorization: `tma ${sign({ id, first_name: `U${id}` })}` })
+
 export function setup() {
   const db = openDb(':memory:')
   const app = createApp({ db, botToken: TOKEN, webhookSecret: 's3cret', publicUrl: 'https://x/' })
   const req = (path: string, init: RequestInit = {}) => app.request(path, init)
   // клиент от имени пользователя id
   const as = (id: number) => {
-    const auth = { authorization: `tma ${sign({ id, first_name: `U${id}` })}` }
+    const auth = authHeader(id)
     const call = async (method: string, path: string, body?: object) => {
       const r = await req(`/api${path}`, { method, headers: { ...auth, 'content-type': 'application/json' }, body: body && JSON.stringify(body) })
       return { status: r.status, body: (await r.json()) as any }

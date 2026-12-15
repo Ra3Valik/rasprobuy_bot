@@ -148,6 +148,7 @@ export function ListScreen({ nav, v, pid, me }: ScreenProps & { pid: string; me:
               <>
                 {its.map(i => (
                   <button class="item" onClick={() => setOpenId(i.id)}>
+                    {i.image && <img class="thumb" src={i.image} alt="" loading="lazy" />}
                     <span class="item-title">{i.title}</span>
                     {i.count > 0 && <small class="hint">⌀ {i.avg!.toFixed(1)}</small>}
                     <Score value={i.my} />
@@ -209,6 +210,7 @@ function ItemSheet(p: {
   return (
     <div class="backdrop" onClick={p.onClose}>
       <div class="sheet" onClick={e => e.stopPropagation()}>
+        {item.image && <img class="photo" src={item.image} alt="" />}
         <h2>{item.title}</h2>
         {item.note && <p class="note">{item.note}</p>}
         <div class="rate">

@@ -52,6 +52,7 @@ export type Item = Rating & {
   category_id: number
   title: string
   note: string | null
+  image: string | null
   created_by: number
   created_at: number
 }

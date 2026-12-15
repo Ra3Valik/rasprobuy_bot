@@ -4,9 +4,13 @@ import type { DB } from './db.ts'
 import { checkInitData } from './auth.ts'
 import { upsertUser, type User } from './core/users.ts'
 import { handleUpdate } from './bot/index.ts'
+import { TgError } from './telegram.ts'
 import { AppError } from './core/errors.ts'
 import * as L from './core/lists.ts'
 import { setRating } from './core/ratings.ts'
+import { proxyImage, removeImage, setImage } from './core/images.ts'
+import { LIMITS } from './limits.ts'
+import { bodyLimit } from 'hono/body-limit'
 import * as S from './schemas.ts'
 import * as v from 'valibot'
 
@@ -19,7 +23,7 @@ async function body<T extends v.GenericSchema>(c: Context, schema: T): Promise<v
 export type Cfg = { db: DB; botToken: string; webhookSecret: string; publicUrl: string }
 type Env = { Variables: { user: User } }
 
-export const fail = (c: Context, status: 400 | 401 | 403 | 404 | 409 | 429 | 500, code: string, message = code) =>
+export const fail = (c: Context, status: 400 | 401 | 403 | 404 | 409 | 429 | 500 | 502, code: string, message = code) =>
   c.json({ error: { code, message } }, status)
 
 export function createApp(cfg: Cfg) {
@@ -27,11 +31,18 @@ export function createApp(cfg: Cfg) {
 
   app.onError((e, c) => {
     if (e instanceof AppError) return fail(c, e.status, e.code, e.message)
+    if (e instanceof TgError) {
+      console.error(e.message)
+      return fail(c, 502, 'telegram', 'Telegram не ответил, попробуйте ещё раз')
+    }
     console.error(e)
     return fail(c, 500, 'internal')
   })
 
   app.get('/health', c => c.text('ok'))
+
+  // без авторизации: доступ даёт подпись в ссылке
+  app.get('/img/:id', c => proxyImage(cfg.db, Number(c.req.param('id')), Number(c.req.query('exp')), c.req.query('sig') ?? ''))
 
   app.post('/bot/webhook', async c => {
     if (c.req.header('x-telegram-bot-api-secret-token') !== cfg.webhookSecret) return c.text('forbidden', 403)
@@ -71,6 +82,13 @@ export function createApp(cfg: Cfg) {
   api.post('/categories/:id/items', async c => c.json(L.createItem(db, id(c), uid(c), await body(c, S.Item)), 201))
   api.patch('/items/:id', async c => (L.updateItem(db, id(c), uid(c), await body(c, S.ItemPatch)), ok(c)))
   api.delete('/items/:id', c => (L.deleteItem(db, id(c), uid(c)), ok(c)))
+
+  api.post('/items/:id/image', bodyLimit({ maxSize: LIMITS.imageBytes + 64 * 1024, onError: c => fail(c, 400, 'image_too_large') }), async c => {
+    const file = (await c.req.parseBody()).image
+    if (!(file instanceof File)) throw new AppError(400, 'bad_request', 'image: file expected')
+    return c.json(await setImage(db, id(c), uid(c), file))
+  })
+  api.delete('/items/:id/image', c => (removeImage(db, id(c), uid(c)), ok(c)))
 
   api.put('/items/:id/rating', async c => c.json(setRating(db, id(c), uid(c), (await body(c, S.Rating)).score)))
   api.delete('/items/:id/rating', c => c.json(setRating(db, id(c), uid(c), null)))

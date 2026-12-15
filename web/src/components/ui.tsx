@@ -27,4 +27,15 @@ export const Skeleton = () => (
   </>
 )
 
-export const Empty = ({ children }: { children: any }) => <p class="empty">{children}</p>
+// До 1280 px по длинной стороне, JPEG 0.8. Ориентацию из EXIF createImageBitmap учитывает сам.
+export async function compressImage(file: File): Promise<Blob> {
+  const bmp = await createImageBitmap(file)
+  const k = Math.min(1, 1280 / Math.max(bmp.width, bmp.height))
+  const canvas = document.createElement('canvas')
+  canvas.width = Math.round(bmp.width * k)
+  canvas.height = Math.round(bmp.height * k)
+  canvas.getContext('2d')!.drawImage(bmp, 0, 0, canvas.width, canvas.height)
+  return new Promise((resolve, reject) => canvas.toBlob(b => (b ? resolve(b) : reject(new Error(t.error))), 'image/jpeg', 0.8))
+}
+
+export const Empty =({ children }: { children: any }) => <p class="empty">{children}</p>

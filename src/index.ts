@@ -8,7 +8,7 @@ try {
   process.loadEnvFile('.env')
 } catch {}
 
-for (const k of ['BOT_TOKEN', 'WEBHOOK_SECRET', 'PUBLIC_URL']) {
+for (const k of ['BOT_TOKEN', 'WEBHOOK_SECRET', 'PUBLIC_URL', 'IMG_SECRET', 'STORAGE_CHAT_ID']) {
   if (!process.env[k]) throw new Error(`env ${k} is not set`)
 }
 

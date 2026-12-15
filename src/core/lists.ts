@@ -4,6 +4,7 @@ import { LIMITS } from '../limits.ts'
 import { AppError } from './errors.ts'
 import { authorize, canEditItem, listByCategory, listByItem, listByPid, type ListRow } from './access.ts'
 import { emptyRating, people, ratingsFor } from './ratings.ts'
+import { dropImages, imageUrl } from './images.ts'
 
 const now = () => Math.floor(Date.now() / 1000)
 const count = (db: DB, sql: string, ...args: (string | number)[]) => (db.prepare(sql).get(...args) as { n: number }).n
@@ -51,9 +52,11 @@ export function getList(db: DB, pid: string, userId: number) {
   const ratings = ratingsFor(db, l, userId)
   const items = (
     db
-      .prepare('SELECT id, category_id, title, note, created_by, created_at, updated_at FROM items WHERE list_id = ? ORDER BY id')
-      .all(l.id) as { id: number }[]
-  ).map(i => ({ ...i, ...(ratings.get(i.id) ?? emptyRating(l)) }))
+      .prepare(
+        'SELECT id, category_id, title, note, created_by, created_at, updated_at, image_unique_id FROM items WHERE list_id = ? ORDER BY id',
+      )
+      .all(l.id) as { id: number; image_unique_id: string | null }[]
+  ).map(({ image_unique_id, ...i }) => ({ ...i, image: imageUrl(i.id, image_unique_id), ...(ratings.get(i.id) ?? emptyRating(l)) }))
   return {
     list: { public_id: l.public_id, title: l.title, description: l.description, visibility: l.visibility, owner },
     role,
@@ -89,7 +92,9 @@ export function updateList(db: DB, pid: string, userId: number, p: ListPatch) {
 export function deleteList(db: DB, pid: string, userId: number) {
   const list = listByPid(db, pid)
   authorize(db, list, userId, 'manage')
+  const images = imagesWhere(db, 'list_id = ?', list!.id)
   db.prepare('DELETE FROM lists WHERE id = ?').run(list!.id)
+  dropImages(images)
 }
 
 // ---------- категории ----------
@@ -127,7 +132,9 @@ export function updateCategory(db: DB, id: number, userId: number, p: CategoryIn
 export function deleteCategory(db: DB, id: number, userId: number) {
   const list = listByCategory(db, id)
   authorize(db, list, userId, 'editCategory')
+  const images = imagesWhere(db, 'category_id = ?', id)
   db.prepare('DELETE FROM categories WHERE id = ?').run(id)
+  dropImages(images)
   touch(db, list!.id)
 }
 
@@ -146,14 +153,15 @@ export function createItem(db: DB, categoryId: number, userId: number, d: ItemIn
     )
     .get(l.id, categoryId, d.title!, orNull(d.note), userId, t, t) as object
   touch(db, l.id)
-  return { ...row, ...emptyRating(l) }
+  return { ...row, image: null, ...emptyRating(l) }
 }
 
-function itemAccess(db: DB, id: number, userId: number) {
+export function itemAccess(db: DB, id: number, userId: number) {
   const list = listByItem(db, id)
   const role = authorize(db, list, userId, 'view')
-  const item = db.prepare('SELECT title, note, category_id, created_by FROM items WHERE id = ?').get(id) as Required<ItemIn> & {
+  const item = db.prepare('SELECT title, note, category_id, created_by, image_message_id FROM items WHERE id = ?').get(id) as Required<ItemIn> & {
     created_by: number
+    image_message_id: number | null
   }
   if (!canEditItem(role, userId, item.created_by)) throw new AppError(403, 'forbidden')
   return { list: list!, item }
@@ -173,7 +181,13 @@ export function updateItem(db: DB, id: number, userId: number, p: ItemIn) {
 }
 
 export function deleteItem(db: DB, id: number, userId: number) {
-  const { list } = itemAccess(db, id, userId)
+  const { list, item } = itemAccess(db, id, userId)
   db.prepare('DELETE FROM items WHERE id = ?').run(id)
   touch(db, list.id)
+  dropImages([item.image_message_id])
 }
+
+const imagesWhere = (db: DB, where: string, key: number) =>
+  (db.prepare(`SELECT image_message_id FROM items WHERE ${where} AND image_message_id IS NOT NULL`).all(key) as { image_message_id: number }[]).map(
+    r => r.image_message_id,
+  )
