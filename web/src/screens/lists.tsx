@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'preact/hooks'
 import { api, send, type ListCard } from '../api.ts'
-import { itemsCount, t } from '../i18n.ts'
+import { t } from '../i18n.ts'
 import type { ScreenProps } from '../nav.ts'
 import { Empty, showError, Skeleton } from '../components/ui.tsx'
 
@@ -11,7 +11,7 @@ export function ListCardView({ l, onClick }: { l: ListCard; onClick: () => void 
       <span class="card-body">
         <b>{l.title}</b>
         <small>
-          {itemsCount(l.items)}
+          {t.items(l.items)}
           {l.status ? ` · ${l.owner_name}` : ''}
         </small>
       </span>
@@ -57,7 +57,7 @@ export function ListsScreen({ nav, v }: ScreenProps) {
               <span class="card-body">
                 <b>{l.title}</b>
                 <small>
-                  {l.owner_name} · {itemsCount(l.items)}
+                  {l.owner_name} · {t.items(l.items)}
                 </small>
               </span>
               <button class="btn small" onClick={() => answer(l, true)}>

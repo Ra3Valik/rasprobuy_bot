@@ -4,10 +4,11 @@ import { AppError } from '../core/errors.ts'
 import { acceptFriend, removeFriend, requestByInvite } from '../core/friends.ts'
 import { acceptList, declineList } from '../core/members.ts'
 import { moderate } from '../core/reports.ts'
+import { alertError, isAdmin, stats } from '../core/admin.ts'
 import { tg } from '../telegram.ts'
 import { friendRequestKeyboard, openButton } from './notify.ts'
 
-export type BotCfg = { db: DB }
+export type BotCfg = { db: DB; dbPath?: string }
 
 const HELP = 'Распробуй хранит списки того, что вы пробовали, с оценками от 1 до 10. Делитесь ими с друзьями или со всеми.'
 
@@ -21,7 +22,7 @@ const ERRORS: Record<string, string> = {
 }
 const errorText = (e: unknown) => {
   if (e instanceof AppError) return ERRORS[e.code] ?? 'Не получилось.'
-  console.error('bot:', e)
+  alertError('bot', e)
   return 'Что-то пошло не так.'
 }
 
@@ -32,7 +33,8 @@ export async function handleUpdate(update: any, cfg: BotCfg) {
   const { db } = cfg
   upsertUser(db, msg.from)
   db.prepare('UPDATE users SET notify = 1 WHERE id = ?').run(msg.from.id) // написал боту, значит не заблокировал
-  const send = (text: string, keyboard: object[][]) => tg('sendMessage', { chat_id: msg.chat.id, text, reply_markup: { inline_keyboard: keyboard } })
+  const send = (text: string, keyboard?: object[][]) =>
+    tg('sendMessage', { chat_id: msg.chat.id, text, reply_markup: keyboard && { inline_keyboard: keyboard } })
   const [cmd, arg = ''] = msg.text.split(/\s+/)
 
   if (cmd === '/start' && arg.startsWith('f_')) {
@@ -44,6 +46,7 @@ export async function handleUpdate(update: any, cfg: BotCfg) {
       return send(errorText(e), [[openButton('Открыть Распробуй')]])
     }
   }
+  if (cmd.startsWith('/stats') && isAdmin(msg.from.id)) return send(stats(db, cfg.dbPath))
   if (cmd.startsWith('/friends')) return send('Ваши друзья и запросы:', [[openButton('Открыть друзей', '?tab=friends')]])
   const text = cmd.startsWith('/help') ? HELP : `Привет! ${HELP}`
   return send(text, [[openButton('Открыть Распробуй')]])

@@ -2,7 +2,8 @@ import { Hono, type Context } from 'hono'
 import { serveStatic } from '@hono/node-server/serve-static'
 import type { DB } from './db.ts'
 import { checkInitData } from './auth.ts'
-import { upsertUser, type User } from './core/users.ts'
+import { deleteUser, setLang, upsertUser, type User } from './core/users.ts'
+import { alertError } from './core/admin.ts'
 import { handleUpdate } from './bot/index.ts'
 import { TgError } from './telegram.ts'
 import { AppError } from './core/errors.ts'
@@ -24,7 +25,7 @@ async function body<T extends v.GenericSchema>(c: Context, schema: T): Promise<v
   return r.output
 }
 
-export type Cfg = { db: DB; botToken: string; webhookSecret: string; botUsername: string; appName: string }
+export type Cfg = { db: DB; dbPath?: string; botToken: string; webhookSecret: string; botUsername: string; appName: string; rateLimit?: number }
 type Env = { Variables: { user: User } }
 
 export const fail = (c: Context, status: 400 | 401 | 403 | 404 | 409 | 429 | 500 | 502, code: string, message = code) =>
@@ -35,11 +36,8 @@ export function createApp(cfg: Cfg) {
 
   app.onError((e, c) => {
     if (e instanceof AppError) return fail(c, e.status, e.code, e.message)
-    if (e instanceof TgError) {
-      console.error(e.message)
-      return fail(c, 502, 'telegram', 'Telegram не ответил, попробуйте ещё раз')
-    }
-    console.error(e)
+    alertError(`${c.req.method} ${c.req.path}`, e)
+    if (e instanceof TgError) return fail(c, 502, 'telegram')
     return fail(c, 500, 'internal')
   })
 
@@ -51,9 +49,13 @@ export function createApp(cfg: Cfg) {
   app.post('/bot/webhook', async c => {
     if (c.req.header('x-telegram-bot-api-secret-token') !== cfg.webhookSecret) return c.text('forbidden', 403)
     // ошибка обработки не должна заставлять Telegram слать апдейт повторно
-    await handleUpdate(await c.req.json(), cfg).catch(e => console.error('bot:', e))
+    await handleUpdate(await c.req.json(), cfg).catch(e => alertError('bot', e))
     return c.text('ok')
   })
+
+  // ponytail: счётчики в памяти процесса, Map растёт по числу пользователей за минуту; обнуляется при рестарте
+  const hits = new Map<number, { n: number; until: number }>()
+  const rateLimit = cfg.rateLimit ?? LIMITS.requestsPerMinute
 
   const api = new Hono<Env>()
   api.use(async (c, next) => {
@@ -63,6 +65,12 @@ export function createApp(cfg: Cfg) {
     if (!tgUser) return fail(c, 401, 'unauthorized')
     const user = upsertUser(cfg.db, tgUser)
     if (user.is_banned) return fail(c, 403, 'banned')
+    const now = Date.now()
+    const h = hits.get(user.id)
+    if (!h || h.until < now) {
+      if (hits.size > 10_000) hits.clear()
+      hits.set(user.id, { n: 1, until: now + 60_000 })
+    } else if (++h.n > rateLimit) return fail(c, 429, 'rate_limited')
     c.set('user', user)
     await next()
   })
@@ -73,6 +81,8 @@ export function createApp(cfg: Cfg) {
 
   // bot нужен клиенту для ссылок «Поделиться»: t.me/<username>/<app>?startapp=…
   api.get('/me', c => c.json({ ...c.get('user'), bot: { username: cfg.botUsername, app: cfg.appName } }))
+  api.patch('/me', async c => (setLang(db, uid(c), (await body(c, S.Me)).lang), ok(c)))
+  api.delete('/me', c => (deleteUser(db, uid(c)), ok(c)))
 
   api.post('/lists/:pid/members', async c => (M.inviteMember(db, c.req.param('pid'), uid(c), (await body(c, S.Member)).userId), ok(c)))
   api.post('/lists/:pid/accept', c => (M.acceptList(db, c.req.param('pid'), uid(c)), ok(c)))

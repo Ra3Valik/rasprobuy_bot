@@ -2,14 +2,7 @@ import type { DB } from '../db.ts'
 import { notify, openButton } from '../bot/notify.ts'
 import { AppError } from './errors.ts'
 import { listByPid, roleOf } from './access.ts'
-
-export const adminIds = () =>
-  (process.env.ADMIN_IDS ?? '')
-    .split(',')
-    .map(s => Number(s.trim()))
-    .filter(Boolean)
-
-export const isAdmin = (userId: number) => adminIds().includes(userId)
+import { adminIds, isAdmin } from './admin.ts'
 
 // Жалоба на открытый список. Повторная жалоба того же человека молча игнорируется.
 export function report(db: DB, pid: string, userId: number, reason?: string | null) {

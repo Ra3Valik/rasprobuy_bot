@@ -1,6 +1,7 @@
 // Имя, описания и команды бота. Запуск: npm run bot-profile (нужен .env).
 // Аватарку и картинку Mini App Bot API ставить не умеет — их загружают в BotFather (см. README).
 import { tg } from '../src/telegram.ts'
+import { adminIds } from '../src/core/admin.ts'
 
 process.loadEnvFile('.env')
 
@@ -32,4 +33,7 @@ await tg('setMyName', { name: NAME })
 await tg('setMyDescription', { description: DESCRIPTION })
 await tg('setMyShortDescription', { short_description: SHORT_DESCRIPTION })
 await tg('setMyCommands', { commands: COMMANDS })
+// админам в меню видна ещё /stats
+for (const chat_id of adminIds())
+  await tg('setMyCommands', { commands: [...COMMANDS, { command: 'stats', description: 'Статистика' }], scope: { type: 'chat', chat_id } })
 console.log('профиль бота обновлён')

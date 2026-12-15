@@ -2,9 +2,9 @@
 import { render } from 'preact'
 import { useEffect, useState } from 'preact/hooks'
 import { api, tg, type Me } from './api.ts'
-import { t } from './i18n.ts'
+import { setLang, t } from './i18n.ts'
 import type { Nav, Screen } from './nav.ts'
-import { Empty, Skeleton } from './components/ui.tsx'
+import { Empty, overlay, Skeleton } from './components/ui.tsx'
 import { ListsScreen } from './screens/lists.tsx'
 import { ListScreen } from './screens/list.tsx'
 import { CategoryForm, ItemForm, ListForm } from './screens/forms.tsx'
@@ -22,6 +22,10 @@ function applyTheme() {
 }
 applyTheme()
 tg?.onEvent?.('themeChanged', applyTheme)
+
+// До ответа /api/me — язык Telegram, как на сервере: ru для ru/uk/be/kk, иначе en
+const code: string = tg?.initDataUnsafe?.user?.language_code ?? navigator.language.slice(0, 2)
+setLang(!code || ['ru', 'uk', 'be', 'kk'].includes(code) ? 'ru' : 'en')
 
 type Entry = { s: Screen; v: number; key: number }
 let keySeq = 0
@@ -58,13 +62,17 @@ function App() {
   }
 
   useEffect(() => {
-    if (tg?.initData) api<Me>('me').then(setMe, e => setError(e.message))
+    if (tg?.initData)
+      api<Me>('me').then(m => {
+        setLang(m.lang)
+        setMe(m)
+      }, e => setError(e.message))
   }, [])
 
   useEffect(() => {
     const bb = tg?.BackButton
     if (!bb) return
-    const onBack = () => nav.back()
+    const onBack = () => (overlay.close ? overlay.close() : nav.back())
     if (stack.length > 1) bb.show()
     else bb.hide()
     bb.onClick(onBack)

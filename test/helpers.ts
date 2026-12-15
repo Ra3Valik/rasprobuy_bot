@@ -1,6 +1,6 @@
 import { createHmac } from 'node:crypto'
 import { openDb } from '../src/db.ts'
-import { createApp } from '../src/app.ts'
+import { createApp, type Cfg } from '../src/app.ts'
 
 export const TOKEN = '123:test'
 
@@ -16,9 +16,9 @@ export const tgCalls: { method: string; body: any }[] = []
 
 export const authHeader =(id: number) => ({ authorization: `tma ${sign({ id, first_name: `U${id}` })}` })
 
-export function setup() {
+export function setup(cfg: Partial<Cfg> = {}) {
   const db = openDb(':memory:')
-  const app = createApp({ db, botToken: TOKEN, webhookSecret: 's3cret', botUsername: 'test_bot', appName: 'app' })
+  const app = createApp({ db, botToken: TOKEN, webhookSecret: 's3cret', botUsername: 'test_bot', appName: 'app', rateLimit: Infinity, ...cfg })
   const req = (path: string, init: RequestInit = {}) => app.request(path, init)
   // клиент от имени пользователя id
   const as = (id: number) => {

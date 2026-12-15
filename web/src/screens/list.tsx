@@ -1,8 +1,8 @@
-import { useEffect, useState } from 'preact/hooks'
+import { useEffect, useLayoutEffect, useState } from 'preact/hooks'
 import { api, send, type ApiError, type Item, type ListFull, type Rating } from '../api.ts'
 import { t } from '../i18n.ts'
 import type { ScreenProps } from '../nav.ts'
-import { alert, choose, confirm, Empty, haptic, Score, scoreClass, shareLink, showError, Skeleton } from '../components/ui.tsx'
+import { alert, choose, confirm, Empty, haptic, overlay, Score, scoreClass, shareLink, showError, Skeleton } from '../components/ui.tsx'
 
 type Filter = 'all' | 'fav' | 'bad' | 'unrated'
 type Sort = 'own' | 'mine' | 'avg' | 'new'
@@ -13,7 +13,7 @@ const FILTERS: Record<Filter, (my: number | null) => boolean> = {
   bad: m => m !== null && m <= 4,
   unrated: m => m === null,
 }
-const FILTER_LABELS: Record<Filter, string> = { all: t.filterAll, fav: t.filterFav, bad: t.filterBad, unrated: t.filterUnrated }
+const filterLabel = (f: Filter) => ({ all: t.filterAll, fav: t.filterFav, bad: t.filterBad, unrated: t.filterUnrated })[f]
 
 // ponytail: у вариантов нет поля position, «свой порядок» = порядок добавления
 const SORTS: Record<Sort, (a: Item, b: Item) => number> = {
@@ -22,7 +22,7 @@ const SORTS: Record<Sort, (a: Item, b: Item) => number> = {
   avg: (a, b) => (b.avg ?? 0) - (a.avg ?? 0),
   new: (a, b) => b.id - a.id,
 }
-const SORT_LABELS: Record<Sort, string> = { own: t.sortOwn, mine: t.sortMine, avg: t.sortAvg, new: t.sortNew }
+const sortLabel = (s: Sort) => ({ own: t.sortOwn, mine: t.sortMine, avg: t.sortAvg, new: t.sortNew })[s]
 
 export function ListScreen({ nav, v, pid, me }: ScreenProps & { pid: string }) {
   const [data, setData] = useState<ListFull | null>(null)
@@ -146,13 +146,13 @@ export function ListScreen({ nav, v, pid, me }: ScreenProps & { pid: string }) {
           <div class="chips">
             {(Object.keys(FILTERS) as Filter[]).map(f => (
               <button class={`chip ${filter === f ? 'active' : ''}`} onClick={() => setFilter(f)}>
-                {FILTER_LABELS[f]}
+                {filterLabel(f)}
               </button>
             ))}
           </div>
           <select class="input" value={sort} onChange={e => setSort(e.currentTarget.value as Sort)}>
             {(Object.keys(SORTS) as Sort[]).map(s => (
-              <option value={s}>{SORT_LABELS[s]}</option>
+              <option value={s}>{sortLabel(s)}</option>
             ))}
           </select>
         </div>
@@ -229,7 +229,6 @@ const Row = ({ label, children }: { label: string; children: any }) => (
   </div>
 )
 
-// ponytail: системная «Назад» при открытой панели уводит со списка; закрытие панели по «Назад» — при полировке
 function ItemSheet(p: {
   item: Item
   data: ListFull
@@ -240,6 +239,11 @@ function ItemSheet(p: {
   onDelete: () => void
 }) {
   const { item, data } = p
+  // layout: обработчик должен стоять сразу, а не через кадр
+  useLayoutEffect(() => {
+    overlay.close = p.onClose
+    return () => void (overlay.close = null)
+  })
   return (
     <div class="backdrop" onClick={p.onClose}>
       <div class="sheet" onClick={e => e.stopPropagation()}>

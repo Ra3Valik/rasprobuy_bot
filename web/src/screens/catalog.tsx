@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { api, type CatalogPage, type CatalogCard } from '../api.ts'
-import { itemsCount, plural, t } from '../i18n.ts'
+import { t } from '../i18n.ts'
 import type { ScreenProps } from '../nav.ts'
 import { Empty, showError, Skeleton } from '../components/ui.tsx'
 
@@ -63,7 +63,7 @@ export function CatalogScreen({ nav, v }: ScreenProps) {
             <span class="card-body">
               <b>{l.title}</b>
               <small>
-                {l.owner_name} · {itemsCount(l.items)} · {plural(l.votes, ['голос', 'голоса', 'голосов'])}
+                {l.owner_name} · {t.items(l.items)} · {t.votes(l.votes)}
               </small>
             </span>
           </button>

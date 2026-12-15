@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'preact/hooks'
-import { api, send, type Friend, type Friends, type ListFull } from '../api.ts'
+import { api, send, tg, type Friend, type Friends, type ListFull } from '../api.ts'
 import { t } from '../i18n.ts'
 import type { ScreenProps } from '../nav.ts'
 import { confirm, Empty, shareLink, showError, Skeleton } from '../components/ui.tsx'
@@ -16,7 +16,20 @@ const act = (reload: () => void) => async (fn: () => Promise<unknown>) => {
   }
 }
 
-export function FriendsScreen({ v }: ScreenProps) {
+const setLanguage = (lang: 'ru' | 'en') =>
+  send('PATCH', 'me', { lang }).then(() => location.reload(), showError)
+
+async function deleteMe() {
+  if (!(await confirm(t.confirmDeleteMe))) return
+  try {
+    await send('DELETE', 'me')
+    tg?.close()
+  } catch (e) {
+    showError(e)
+  }
+}
+
+export function FriendsScreen({ v, me }: ScreenProps) {
   const [data, setData] = useState<Friends | null>(null)
   const [error, setError] = useState('')
   const load = () => api<Friends>('friends').then(setData, e => setError(e.message))
@@ -77,7 +90,21 @@ export function FriendsScreen({ v }: ScreenProps) {
           </button>
         </div>
       ))}
-      {/* ponytail: язык и «Удалить мои данные» — этап 6 */}
+
+      <h2>{t.settings}</h2>
+      <div class="person">
+        <span class="person-name">{t.language}</span>
+        <div class="segmented">
+          {(['ru', 'en'] as const).map(l => (
+            <button class={me.lang === l ? 'active' : ''} onClick={() => setLanguage(l)}>
+              {l === 'ru' ? 'Русский' : 'English'}
+            </button>
+          ))}
+        </div>
+      </div>
+      <button class="btn danger wide" onClick={deleteMe}>
+        {t.deleteMe}
+      </button>
     </main>
   )
 }

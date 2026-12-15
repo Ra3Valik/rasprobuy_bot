@@ -3,6 +3,8 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { openDb } from './db.ts'
 import { createApp } from './app.ts'
+import { backup } from './backup.ts'
+import { alertError } from './core/admin.ts'
 
 try {
   process.loadEnvFile('.env')
@@ -12,14 +14,30 @@ for (const k of ['BOT_TOKEN', 'BOT_USERNAME', 'WEBHOOK_SECRET', 'PUBLIC_URL', 'I
   if (!process.env[k]) throw new Error(`env ${k} is not set`)
 }
 
-const db = openDb(process.env.DB_PATH ?? join(homedir(), 'data', 'rasprobuy.db'))
+process.on('uncaughtException', e => alertError('uncaught', e))
+process.on('unhandledRejection', e => alertError('unhandled', e))
+
+const dbPath = process.env.DB_PATH ?? join(homedir(), 'data', 'rasprobuy.db')
+const db = openDb(dbPath)
 const app = createApp({
   db,
+  dbPath,
   botToken: process.env.BOT_TOKEN!,
   webhookSecret: process.env.WEBHOOK_SECRET!,
   botUsername: process.env.BOT_USERNAME!,
   appName: process.env.APP_NAME || 'app',
 })
+
+// Бэкап при старте и проверка раз в час: копия делается, если за сегодня её ещё нет
+const runBackup = () => {
+  try {
+    if (backup(db, dbPath)) console.log('backup done')
+  } catch (e) {
+    alertError('backup', e)
+  }
+}
+runBackup()
+setInterval(runBackup, 3600_000).unref()
 
 // IP и PORT выставляет Alwaysdata
 serve({ fetch: app.fetch, hostname: process.env.IP || undefined, port: Number(process.env.PORT || 3000) }, info =>

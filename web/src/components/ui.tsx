@@ -1,4 +1,4 @@
-import { tg } from '../api.ts'
+import { ApiError, tg } from '../api.ts'
 import { t } from '../i18n.ts'
 
 export const confirm = (message: string) =>
@@ -16,7 +16,11 @@ export const choose = (message: string, options: { id: string; text: string; des
     )
   })
 
-export const showError =(e: unknown) => alert(e instanceof Error ? e.message : t.error)
+export const showError = (e: unknown) =>
+  alert(e instanceof ApiError ? (t.errors[e.code] ?? e.message) : e instanceof Error ? e.message : t.error)
+
+// Открытая поверх экрана панель: системная «Назад» сначала закрывает её (main.tsx)
+export const overlay: { close: (() => void) | null } = { close: null }
 
 // Системное окно выбора чата Telegram
 export function shareLink(url: string, text: string) {
