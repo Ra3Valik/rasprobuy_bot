@@ -13,6 +13,14 @@ import './theme.css'
 tg?.ready()
 tg?.expand()
 
+// Светлая или тёмная запасная палитра (theme.css). Сами цвета Telegram подставляет в CSS-переменные.
+function applyTheme() {
+  const dark = tg?.colorScheme ? tg.colorScheme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches
+  document.documentElement.dataset.theme = dark ? 'dark' : 'light'
+}
+applyTheme()
+tg?.onEvent?.('themeChanged', applyTheme)
+
 type Entry = { s: Screen; v: number; key: number }
 let keySeq = 0
 const entry = (s: Screen): Entry => ({ s, v: 0, key: keySeq++ })

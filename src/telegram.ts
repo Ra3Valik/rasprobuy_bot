@@ -1,6 +1,9 @@
+// без parameter properties: файл запускается и через node --experimental-strip-types
 export class TgError extends Error {
-  constructor(public code: number, message: string) {
+  code: number
+  constructor(code: number, message: string) {
     super(message)
+    this.code = code
   }
 }
 

@@ -1,16 +1,36 @@
+/* Цвета берутся из темы Telegram (--tg-theme-*, их выставляет telegram-web-app.js).
+   --fb-* — запасная палитра, если Telegram их не передал; data-theme ставит main.tsx. */
 :root {
-  --bg: var(--tg-theme-bg-color, #fff);
-  --text: var(--tg-theme-text-color, #000);
-  --hint: var(--tg-theme-hint-color, #8a8a8e);
-  --accent: var(--tg-theme-button-color, #2481cc);
+  --fb-bg: #fff;
+  --fb-text: #000;
+  --fb-hint: #8a8a8e;
+  --fb-accent: #2481cc;
+  --fb-link: #2481cc;
+  --fb-secondary: #f1f1f4;
+  --fb-bad: #e53935;
+  color-scheme: light;
+
+  --bg: var(--tg-theme-bg-color, var(--fb-bg));
+  --text: var(--tg-theme-text-color, var(--fb-text));
+  --hint: var(--tg-theme-hint-color, var(--fb-hint));
+  --accent: var(--tg-theme-button-color, var(--fb-accent));
   --accent-text: var(--tg-theme-button-text-color, #fff);
-  --link: var(--tg-theme-link-color, #2481cc);
-  --secondary-bg: var(--tg-theme-secondary-bg-color, #f1f1f4);
-  --section-bg: var(--tg-theme-section-bg-color, var(--secondary-bg));
-  --bad: var(--tg-theme-destructive-text-color, #e53935);
+  --link: var(--tg-theme-link-color, var(--fb-link));
+  --secondary-bg: var(--tg-theme-secondary-bg-color, var(--fb-secondary));
+  --bad: var(--tg-theme-destructive-text-color, var(--fb-bad));
   /* зелёного в теме Telegram нет: этот оттенок читается и на светлом, и на тёмном фоне */
   --good: #2e9e4f;
-  color-scheme: light dark;
+}
+
+:root[data-theme='dark'] {
+  --fb-bg: #17212b;
+  --fb-text: #f5f5f5;
+  --fb-hint: #708499;
+  --fb-accent: #5288c1;
+  --fb-link: #6ab3f3;
+  --fb-secondary: #232e3c;
+  --fb-bad: #ec3942;
+  color-scheme: dark;
 }
 
 * {
@@ -195,7 +215,7 @@ button {
   margin-top: 8px;
   padding: 12px;
   border-radius: 12px;
-  background: var(--section-bg);
+  background: var(--secondary-bg);
 }
 
 .card-body {
@@ -268,7 +288,7 @@ button {
   padding: 10px 12px;
   margin-top: 4px;
   border-radius: 10px;
-  background: var(--section-bg);
+  background: var(--secondary-bg);
 }
 
 .item-title {
