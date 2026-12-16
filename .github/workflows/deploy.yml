@@ -45,6 +45,9 @@ jobs:
           $SSH "$SSH_USER@$SSH_HOST" bash -s <<'EOF'
             set -e
             . ~/.deploy.env
+            url=$(grep -E "^PUBLIC_URL=" ~/rasprobuy/.env | cut -d= -f2-)
+            # /health отдаёт время запуска процесса: новый ответ = процесс действительно перезапустился
+            before=$(curl -fs --max-time 20 "${url}health" || true)
             if ! curl -fsS -X POST --basic --user "$ALWAYSDATA_API_TOKEN account=$USER:" \
               "https://api.alwaysdata.com/v1/site/$RASPROBUY_SITE_ID/restart/"; then
               # сервер следит за меткой и сам завершается (src/index.ts), Alwaysdata запускает его заново
@@ -52,10 +55,10 @@ jobs:
               touch ~/rasprobuy/.restart
               sleep 15
             fi
-            url=$(grep -E "^PUBLIC_URL=" ~/rasprobuy/.env | cut -d= -f2-)
             for i in 1 2 3 4 5 6; do
               sleep 5
-              curl -fs --max-time 20 "${url}health" >/dev/null && { echo "отвечает на /health (попытка $i)"; exit 0; }
+              now=$(curl -fs --max-time 20 "${url}health" || true)
+              [ -n "$now" ] && [ "$now" != "$before" ] && { echo "перезапущен, /health: $now (попытка $i)"; exit 0; }
             done
-            echo "не отвечает на ${url}health"; exit 1
+            echo "::error::${url}health не отвечает или процесс не перезапустился (было: $before, стало: $now)"; exit 1
           EOF
