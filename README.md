@@ -63,7 +63,7 @@ chmod 600 ~/rasprobuy/.env
 
 - Secrets: `SSH_HOST`, `SSH_USER`, `SSH_KEY`, `SSH_KNOWN_HOSTS` — те же, что у «Где хата».
 - Variables: `DEPLOY_ENABLED=true`.
-- Push в `main` → тесты, сборка, `rsync` `dist/` и `migrations/` в `~/rasprobuy`, перезапуск через API, проверка `/health`.
+- Push в `main` → тесты, сборка, `rsync` `dist/` и `migrations/` в `~/rasprobuy`, перезапуск через API (если API лежит — запасной путь: CI трогает `~/rasprobuy/.restart`, сервер сам завершается, Alwaysdata поднимает его заново), проверка `/health`.
 - Один раз локально с боевым `.env`: `npm run set-webhook` — вебхук, кнопка меню, команды.
 
 Проверка: `curl https://gdze-hata.alwaysdata.net/rasprobuy/health` → `ok`, «Где хата» тоже отвечает на свой `/health`.

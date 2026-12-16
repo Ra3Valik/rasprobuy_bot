@@ -1,4 +1,5 @@
 import { serve } from '@hono/node-server'
+import { watchFile } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { openDb } from './db.ts'
@@ -37,6 +38,10 @@ const runBackup = () => {
 }
 runBackup()
 setInterval(runBackup, 3600_000).unref()
+
+// Запасной перезапуск при деплое, когда API Alwaysdata недоступно: CI трогает метку, процесс выходит, Alwaysdata поднимает новый.
+// ponytail: выход без ожидания текущих запросов, они оборвутся; graceful shutdown — если это станет заметно
+watchFile('.restart', { interval: 10_000 }, (cur, prev) => cur.mtimeMs !== prev.mtimeMs && process.exit(0))
 
 // IP и PORT выставляет Alwaysdata
 serve({ fetch: app.fetch, hostname: process.env.IP || undefined, port: Number(process.env.PORT || 3000) }, info =>

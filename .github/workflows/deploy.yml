@@ -45,8 +45,13 @@ jobs:
           $SSH "$SSH_USER@$SSH_HOST" bash -s <<'EOF'
             set -e
             . ~/.deploy.env
-            curl -fsS -X POST --basic --user "$ALWAYSDATA_API_TOKEN account=$USER:" \
-              "https://api.alwaysdata.com/v1/site/$RASPROBUY_SITE_ID/restart/"
+            if ! curl -fsS -X POST --basic --user "$ALWAYSDATA_API_TOKEN account=$USER:" \
+              "https://api.alwaysdata.com/v1/site/$RASPROBUY_SITE_ID/restart/"; then
+              # сервер следит за меткой и сам завершается (src/index.ts), Alwaysdata запускает его заново
+              echo "::warning::API Alwaysdata недоступно, перезапуск через метку ~/rasprobuy/.restart"
+              touch ~/rasprobuy/.restart
+              sleep 15
+            fi
             url=$(grep -E "^PUBLIC_URL=" ~/rasprobuy/.env | cut -d= -f2-)
             for i in 1 2 3 4 5 6; do
               sleep 5
