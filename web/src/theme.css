@@ -532,6 +532,14 @@ h2.first {
   margin: 0 0 8px;
 }
 
+.comment .icon {
+  margin-left: auto;
+}
+
 .comment p {
   margin: 2px 0 10px;
+}
+
+.comments .btn {
+  margin-top: 8px;
 }

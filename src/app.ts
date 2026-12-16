@@ -13,7 +13,7 @@ import * as F from './core/friends.ts'
 import { catalog } from './core/catalog.ts'
 import { report } from './core/reports.ts'
 import { setRating } from './core/ratings.ts'
-import { commentsOf, deleteComment, setComment } from './core/comments.ts'
+import { addComment, commentsOf, deleteComment } from './core/comments.ts'
 import { proxyImage, removeImage, setImage } from './core/images.ts'
 import { LIMITS } from './limits.ts'
 import { bodyLimit } from 'hono/body-limit'
@@ -127,8 +127,8 @@ export function createApp(cfg: Cfg) {
   api.delete('/items/:id/rating', c => c.json(setRating(db, id(c), uid(c), null)))
 
   api.get('/items/:id/comments', c => c.json(commentsOf(db, id(c), uid(c))))
-  api.put('/items/:id/comment', async c => c.json(setComment(db, id(c), uid(c), (await body(c, S.Comment)).text)))
-  api.delete('/items/:id/comments/:userId', c => c.json(deleteComment(db, id(c), uid(c), Number(c.req.param('userId')))))
+  api.post('/items/:id/comments', async c => c.json(addComment(db, id(c), uid(c), (await body(c, S.Comment)).text), 201))
+  api.delete('/comments/:id', c => c.json(deleteComment(db, id(c), uid(c))))
 
   api.notFound(c => fail(c, 404, 'not_found'))
   app.route('/api', api)

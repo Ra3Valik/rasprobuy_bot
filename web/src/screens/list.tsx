@@ -181,6 +181,7 @@ export function ListScreen({ nav, v, pid, me }: ScreenProps & { pid: string }) {
                   <button class="item" onClick={() => setOpenId(i.id)}>
                     {i.image && <img class="thumb" src={i.image} alt="" loading="lazy" />}
                     <span class="item-title">{i.title}</span>
+                    {i.comments > 0 && <small class="hint">💬 {i.comments}</small>}
                     {i.count > 0 && <small class="hint">⌀ {i.avg!.toFixed(1)}</small>}
                     <Score value={i.my} />
                   </button>
@@ -209,6 +210,7 @@ export function ListScreen({ nav, v, pid, me }: ScreenProps & { pid: string }) {
           me={me.id}
           canEdit={canEdit(open)}
           onRate={n => rate(open, n)}
+          onComments={n => patchItem(open.id, { comments: n })}
           onClose={() => setOpenId(null)}
           onEdit={() => {
             setOpenId(null)
@@ -234,6 +236,7 @@ function ItemSheet(p: {
   me: number
   canEdit: boolean
   onRate: (n: number | null) => void
+  onComments: (n: number) => void
   onClose: () => void
   onEdit: () => void
   onDelete: () => void
@@ -275,7 +278,7 @@ function ItemSheet(p: {
             </Row>
           </>
         )}
-        <Comments itemId={item.id} me={p.me} isOwner={data.role === 'owner'} />
+        <Comments itemId={item.id} me={p.me} isOwner={data.role === 'owner'} onCount={p.onComments} />
         {p.canEdit && (
           <div class="row actions">
             <button class="btn secondary" onClick={p.onEdit}>
@@ -291,48 +294,50 @@ function ItemSheet(p: {
   )
 }
 
-function Comments({ itemId, me, isOwner }: { itemId: number; me: number; isOwner: boolean }) {
+function Comments({ itemId, me, isOwner, onCount }: { itemId: number; me: number; isOwner: boolean; onCount: (n: number) => void }) {
   const [list, setList] = useState<Comment[] | null>(null)
   const [text, setText] = useState('')
-  const path = `items/${itemId}/comments`
+  const [busy, setBusy] = useState(false)
   const load = (cs: Comment[]) => {
     setList(cs)
-    setText(cs.find(c => c.user_id === me)?.text ?? '')
+    onCount(cs.length)
   }
-  useEffect(() => void api<Comment[]>(path).then(load, showError), [itemId])
+  useEffect(() => void api<Comment[]>(`items/${itemId}/comments`).then(load, showError), [itemId])
 
   if (!list) return null
-  const mine = list.find(c => c.user_id === me)
-  const dirty = text.trim() !== (mine?.text ?? '')
 
-  async function save() {
+  async function post() {
+    setBusy(true)
     try {
-      load(await send<Comment[]>('PUT', `items/${itemId}/comment`, { text }))
+      load(await send<Comment[]>('POST', `items/${itemId}/comments`, { text }))
+      setText('')
     } catch (e) {
       showError(e)
     }
+    setBusy(false)
   }
-  async function remove(userId: number) {
+  async function remove(id: number) {
     if (!(await confirm(t.confirmDeleteComment))) return
     try {
-      load(await send<Comment[]>('DELETE', `${path}/${userId}`))
+      load(await send<Comment[]>('DELETE', `comments/${id}`))
     } catch (e) {
       showError(e)
     }
   }
 
-  const others = list.filter(c => c.user_id !== me)
   return (
     <div class="comments">
       <h3>
         {t.comments} {list.length > 0 && <small class="hint">{list.length}</small>}
       </h3>
-      {others.map(c => (
+      {list.length === 0 && <p class="hint">{t.noComments}</p>}
+      {list.map(c => (
         <div class="comment">
           <div class="row">
             <b>{c.first_name}</b>
-            {isOwner && (
-              <button class="icon" onClick={() => remove(c.user_id)}>
+            <small class="hint">{new Date(c.created_at * 1000).toLocaleDateString()}</small>
+            {(c.user_id === me || isOwner) && (
+              <button class="icon" onClick={() => remove(c.id)}>
                 ✕
               </button>
             )}
@@ -341,20 +346,9 @@ function Comments({ itemId, me, isOwner }: { itemId: number; me: number; isOwner
         </div>
       ))}
       <textarea class="input" maxLength={500} rows={2} placeholder={t.commentPlaceholder} value={text} onInput={e => setText(e.currentTarget.value)} />
-      {(dirty || mine) && (
-        <div class="row actions">
-          {dirty && (
-            <button class="btn" onClick={save}>
-              {t.save}
-            </button>
-          )}
-          {mine && !dirty && (
-            <button class="btn secondary" onClick={() => remove(me)}>
-              {t.delete}
-            </button>
-          )}
-        </div>
-      )}
+      <button class="btn wide" disabled={busy || !text.trim()} onClick={post}>
+        {t.sendComment}
+      </button>
     </div>
   )
 }

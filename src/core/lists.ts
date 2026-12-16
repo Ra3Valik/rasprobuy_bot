@@ -54,7 +54,9 @@ export function getList(db: DB, pid: string, userId: number) {
   const items = (
     db
       .prepare(
-        'SELECT id, category_id, title, note, created_by, created_at, updated_at, image_unique_id FROM items WHERE list_id = ? ORDER BY id',
+        `SELECT id, category_id, title, note, created_by, created_at, updated_at, image_unique_id,
+           (SELECT COUNT(*) FROM comments WHERE item_id = items.id) comments
+         FROM items WHERE list_id = ? ORDER BY id`,
       )
       .all(l.id) as { id: number; image_unique_id: string | null }[]
   ).map(({ image_unique_id, ...i }) => ({ ...i, image: imageUrl(i.id, image_unique_id), ...(ratings.get(i.id) ?? emptyRating(l)) }))
