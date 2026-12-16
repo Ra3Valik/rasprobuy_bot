@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useState } from 'preact/hooks'
-import { api, send, type ApiError, type Item, type ListFull, type Rating } from '../api.ts'
+import { api, send, type ApiError, type Comment, type Item, type ListFull, type Rating } from '../api.ts'
 import { t } from '../i18n.ts'
 import type { ScreenProps } from '../nav.ts'
 import { alert, choose, confirm, Empty, overlay, Rate, Score, shareLink, showError, Skeleton } from '../components/ui.tsx'
@@ -206,6 +206,7 @@ export function ListScreen({ nav, v, pid, me }: ScreenProps & { pid: string }) {
         <ItemSheet
           item={open}
           data={data}
+          me={me.id}
           canEdit={canEdit(open)}
           onRate={n => rate(open, n)}
           onClose={() => setOpenId(null)}
@@ -230,6 +231,7 @@ const Row = ({ label, children }: { label: string; children: any }) => (
 function ItemSheet(p: {
   item: Item
   data: ListFull
+  me: number
   canEdit: boolean
   onRate: (n: number | null) => void
   onClose: () => void
@@ -273,6 +275,7 @@ function ItemSheet(p: {
             </Row>
           </>
         )}
+        <Comments itemId={item.id} me={p.me} isOwner={data.role === 'owner'} />
         {p.canEdit && (
           <div class="row actions">
             <button class="btn secondary" onClick={p.onEdit}>
@@ -284,6 +287,74 @@ function ItemSheet(p: {
           </div>
         )}
       </div>
+    </div>
+  )
+}
+
+function Comments({ itemId, me, isOwner }: { itemId: number; me: number; isOwner: boolean }) {
+  const [list, setList] = useState<Comment[] | null>(null)
+  const [text, setText] = useState('')
+  const path = `items/${itemId}/comments`
+  const load = (cs: Comment[]) => {
+    setList(cs)
+    setText(cs.find(c => c.user_id === me)?.text ?? '')
+  }
+  useEffect(() => void api<Comment[]>(path).then(load, showError), [itemId])
+
+  if (!list) return null
+  const mine = list.find(c => c.user_id === me)
+  const dirty = text.trim() !== (mine?.text ?? '')
+
+  async function save() {
+    try {
+      load(await send<Comment[]>('PUT', `items/${itemId}/comment`, { text }))
+    } catch (e) {
+      showError(e)
+    }
+  }
+  async function remove(userId: number) {
+    if (!(await confirm(t.confirmDeleteComment))) return
+    try {
+      load(await send<Comment[]>('DELETE', `${path}/${userId}`))
+    } catch (e) {
+      showError(e)
+    }
+  }
+
+  const others = list.filter(c => c.user_id !== me)
+  return (
+    <div class="comments">
+      <h3>
+        {t.comments} {list.length > 0 && <small class="hint">{list.length}</small>}
+      </h3>
+      {others.map(c => (
+        <div class="comment">
+          <div class="row">
+            <b>{c.first_name}</b>
+            {isOwner && (
+              <button class="icon" onClick={() => remove(c.user_id)}>
+                ✕
+              </button>
+            )}
+          </div>
+          <p class="pre">{c.text}</p>
+        </div>
+      ))}
+      <textarea class="input" maxLength={500} rows={2} placeholder={t.commentPlaceholder} value={text} onInput={e => setText(e.currentTarget.value)} />
+      {(dirty || mine) && (
+        <div class="row actions">
+          {dirty && (
+            <button class="btn" onClick={save}>
+              {t.save}
+            </button>
+          )}
+          {mine && !dirty && (
+            <button class="btn secondary" onClick={() => remove(me)}>
+              {t.delete}
+            </button>
+          )}
+        </div>
+      )}
     </div>
   )
 }

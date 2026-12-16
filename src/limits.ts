@@ -7,6 +7,7 @@ export const LIMITS = {
   title: 100,
   listDescription: 300,
   itemNote: 500,
+  comment: 500,
   imageBytes: 1024 * 1024,
   requestsPerMinute: 60,
 } as const

@@ -61,6 +61,8 @@ export type Item = Rating & {
   created_at: number
 }
 
+export type Comment = { user_id: number; first_name: string; text: string; updated_at: number }
+
 export type Category = { id: number; title: string; emoji: string | null; position: number }
 export type Person = { id: number; first_name: string }
 

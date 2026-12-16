@@ -523,3 +523,15 @@ h2.first {
   height: 100%;
   object-fit: cover;
 }
+
+.comments {
+  margin-top: 16px;
+}
+
+.comments h3 {
+  margin: 0 0 8px;
+}
+
+.comment p {
+  margin: 2px 0 10px;
+}

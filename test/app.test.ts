@@ -19,7 +19,7 @@ describe('initData', () => {
 describe('http', () => {
   it('applies migrations', () => {
     const { db } = setup()
-    expect((db.prepare('PRAGMA user_version').get() as any).user_version).toBe(1)
+    expect((db.prepare('PRAGMA user_version').get() as any).user_version).toBe(2)
     expect((db.prepare('PRAGMA foreign_keys').get() as any).foreign_keys).toBe(1)
   })
 
