@@ -22,7 +22,7 @@ Mini App работает только внутри Telegram (нужен `initDa
 ### 1. BotFather
 
 1. `/newbot` → имя «Распробуй», username `rasprobuy_bot`. Токен → `BOT_TOKEN`.
-2. `/newapp` → выбрать бота, название «Распробуй», короткое имя `app` (→ `APP_NAME` в `.env`), URL = `PUBLIC_URL`. Username бота → `BOT_USERNAME`. Ссылки на списки будут вида `t.me/rasprobuy_bot/app?startapp=l_<id>`.
+2. `/newapp` → выбрать бота, название «Распробуй», короткое имя `Rasprobuy` (→ `APP_NAME` в `.env`), URL = `PUBLIC_URL`. Username бота → `BOT_USERNAME`. Ссылки на списки будут вида `t.me/rasprobuy_bot/Rasprobuy?startapp=l_<id>`.
 3. Аватарка: `/setuserpic` → [`assets/avatar.png`](assets/avatar.png) (640×640).
 4. Поля Mini App в `/newapp`:
    - название: **Распробуй**
