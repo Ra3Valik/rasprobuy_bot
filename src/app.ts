@@ -3,7 +3,7 @@ import { serveStatic } from '@hono/node-server/serve-static'
 import type { DB } from './db.ts'
 import { checkInitData } from './auth.ts'
 import { deleteUser, setLang, upsertUser, type User } from './core/users.ts'
-import { alertError } from './core/admin.ts'
+import { alertError, VERSION } from './core/admin.ts'
 import { handleUpdate } from './bot/index.ts'
 import { TgError } from './telegram.ts'
 import { AppError } from './core/errors.ts'
@@ -34,8 +34,6 @@ export const fail = (c: Context, status: 400 | 401 | 403 | 404 | 409 | 429 | 500
 
 // время запуска процесса в /health: по нему деплой проверяет, что сервер действительно перезапустился
 const STARTED = Date.now()
-// SHA коммита подставляет esbuild при сборке в CI (--define в deploy.yml)
-const VERSION = process.env.BUILD_SHA || 'dev'
 
 export function createApp(cfg: Cfg) {
   const app = new Hono<Env>()

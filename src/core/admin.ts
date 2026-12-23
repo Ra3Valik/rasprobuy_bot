@@ -30,6 +30,9 @@ export function alertError(where: string, e: unknown) {
   for (const id of adminIds()) tg('sendMessage', { chat_id: id, text }).catch(x => console.error('alert:', x.message))
 }
 
+// SHA коммита подставляет esbuild при сборке в CI (--define в deploy.yml)
+export const VERSION = process.env.BUILD_SHA || 'dev'
+
 const DAY = 86_400
 
 export function stats(db: DB, now = Math.floor(Date.now() / 1000)) {
@@ -50,5 +53,6 @@ export function stats(db: DB, now = Math.floor(Date.now() / 1000)) {
     `👥 Дружбы: ${n("SELECT COUNT(*) n FROM friendships WHERE status = 'accepted'")}`,
     `⚠️ Открытые жалобы: ${n('SELECT COUNT(DISTINCT list_id) n FROM reports')}`,
     `🖥 Память: ${mb(process.memoryUsage().rss)}, база: ${mb(pages)}, аптайм: ${(process.uptime() / 3600).toFixed(1)} ч`,
+    `🏷 Сборка: ${VERSION.slice(0, 7)}`,
   ].join('\n')
 }

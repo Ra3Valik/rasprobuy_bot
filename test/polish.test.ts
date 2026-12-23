@@ -64,6 +64,7 @@ describe('polish', () => {
     const t = setup()
     await t.start(OWNER, '/stats')
     expect(sent(OWNER)[0].body.text).toContain('Статистика')
+    expect(sent(OWNER)[0].body.text).toContain('Сборка: dev')
     await t.start(A, '/stats')
     expect(sent(A)[0].body.text).toContain('Привет')
   })
