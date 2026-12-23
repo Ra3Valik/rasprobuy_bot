@@ -41,5 +41,5 @@ export function setup(cfg: Partial<Cfg> = {}) {
     webhook({ message: { text, from: { id, first_name: `U${id}` }, chat: { id, type: 'private' } } })
   const press = (id: number, data: string) =>
     webhook({ callback_query: { id: 'cb', data, from: { id, first_name: `U${id}` }, message: { chat: { id }, message_id: 1, text: 'msg' } } })
-  return { db, req, as, webhook, start, press }
+  return { app, db, req, as, webhook, start, press }
 }

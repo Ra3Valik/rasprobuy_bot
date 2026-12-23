@@ -40,6 +40,11 @@ export function createApp(cfg: Cfg) {
 
   app.onError((e, c) => {
     if (e instanceof AppError) return fail(c, e.status, e.code, e.message)
+    // клиент оборвал соединение, не дослав тело (закрыл приложение, пропала сеть): не сбой сервера, админам не шлём
+    if (e.message === 'aborted' && (e as NodeJS.ErrnoException).code === 'ECONNRESET') {
+      console.warn(`client aborted: ${c.req.method} ${c.req.path}`)
+      return fail(c, 400, 'aborted')
+    }
     alertError(`${c.req.method} ${c.req.path}`, e)
     if (e instanceof TgError) return fail(c, 502, 'telegram')
     return fail(c, 500, 'internal')

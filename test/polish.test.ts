@@ -1,8 +1,11 @@
 import { mkdtempSync, readdirSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { describe, expect, it } from 'vitest'
-import { setup, tgCalls } from './helpers.ts'
+import { request } from 'node:http'
+import type { AddressInfo } from 'node:net'
+import { serve } from '@hono/node-server'
+import { describe, expect, it, vi } from 'vitest'
+import { authHeader, setup, tgCalls } from './helpers.ts'
 import { openDb } from '../src/db.ts'
 import { backup } from '../src/backup.ts'
 import { alertError } from '../src/core/admin.ts'
@@ -70,6 +73,27 @@ describe('polish', () => {
     alertError('test', new Error('boom'))
     await flush()
     expect(sent(OWNER).map(c => c.body.text.split('\n')[0])).toEqual(['🚨 test: boom'])
+  })
+
+  it('client disconnect during upload is logged, not sent to admins', async () => {
+    const log = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const t = setup()
+    const server = serve({ fetch: t.app.fetch, hostname: '127.0.0.1', port: 0 })
+    try {
+      await new Promise<void>(r => server.once('listening', () => r()))
+      const headers = { ...authHeader(A), 'content-type': 'multipart/form-data; boundary=x', 'content-length': 1000 }
+      const { port } = server.address() as AddressInfo
+      const req = request({ host: '127.0.0.1', port, path: '/api/items/6/image', method: 'POST', headers })
+      req.on('error', () => {})
+      req.write('--x\r\n')
+      await new Promise(r => setTimeout(r, 100))
+      req.destroy() // приложение закрыли посреди загрузки
+      await vi.waitFor(() => expect(log).toHaveBeenCalledWith('client aborted: POST /api/items/6/image'))
+      expect(sent(OWNER)).toEqual([])
+    } finally {
+      server.close()
+      log.mockRestore()
+    }
   })
 
   it('daily backup keeps 7 copies', () => {
