@@ -66,7 +66,7 @@ chmod 600 ~/rasprobuy/.env
 - Push в `main` → тесты, сборка, `rsync` `dist/` и `migrations/` в `~/rasprobuy`, перезапуск через API (если API лежит — запасной путь: CI трогает `~/rasprobuy/.restart`, сервер сам завершается, Alwaysdata поднимает его заново), проверка `/health`.
 - Один раз локально с боевым `.env`: `npm run set-webhook` — вебхук, кнопка меню, команды.
 
-Проверка: `curl https://gdze-hata.alwaysdata.net/rasprobuy/health` → `ok <время запуска>`, «Где хата» тоже отвечает на свой `/health`.
+Проверка: `curl https://gdze-hata.alwaysdata.net/rasprobuy/health` → `ok <время запуска> <SHA коммита>` (500, если база не читается; `dev` вместо SHA — сборка не из CI), «Где хата» тоже отвечает на свой `/health`.
 
 ## Администрирование
 

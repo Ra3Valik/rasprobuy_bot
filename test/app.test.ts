@@ -24,7 +24,10 @@ describe('http', () => {
   })
 
   it('/health', async () => {
-    expect(await (await setup().req('/health')).text()).toMatch(/^ok \d+$/)
+    const { db, req } = setup()
+    expect(await (await req('/health')).text()).toMatch(/^ok \d+ dev$/)
+    db.close()
+    expect((await req('/health')).status).toBe(500)
   })
 
   it('/api/me needs initData and upserts the user', async () => {

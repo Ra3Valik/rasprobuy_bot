@@ -34,6 +34,8 @@ export const fail = (c: Context, status: 400 | 401 | 403 | 404 | 409 | 429 | 500
 
 // время запуска процесса в /health: по нему деплой проверяет, что сервер действительно перезапустился
 const STARTED = Date.now()
+// SHA коммита подставляет esbuild при сборке в CI (--define в deploy.yml)
+const VERSION = process.env.BUILD_SHA || 'dev'
 
 export function createApp(cfg: Cfg) {
   const app = new Hono<Env>()
@@ -50,7 +52,11 @@ export function createApp(cfg: Cfg) {
     return fail(c, 500, 'internal')
   })
 
-  app.get('/health', c => c.text(`ok ${STARTED}`))
+  app.get('/health', c => {
+    // читаем настоящую таблицу: SELECT 1 не трогает файл базы. Сбой уходит в onError: 500 и тревога админам
+    cfg.db.prepare('SELECT id FROM users LIMIT 1').get()
+    return c.text(`ok ${STARTED} ${VERSION}`)
+  })
 
   // без авторизации: доступ даёт подпись в ссылке
   app.get('/img/:id', c => proxyImage(cfg.db, Number(c.req.param('id')), Number(c.req.query('exp')), c.req.query('sig') ?? ''))

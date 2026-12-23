@@ -20,7 +20,8 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
-      - run: npm run build
+      # аргументы после -- попадают в esbuild (последняя команда build): SHA вшивается в dist/server.js для /health
+      - run: npm run build -- "--define:process.env.BUILD_SHA=\"$GITHUB_SHA\""
 
       - name: Выкатить на Alwaysdata
         if: github.event_name == 'push' && github.ref_name == 'main' && vars.DEPLOY_ENABLED == 'true'
@@ -42,11 +43,12 @@ jobs:
           rsync -az --delete -e "$SSH" dist/ "$SSH_USER@$SSH_HOST:rasprobuy/dist/"
           rsync -az --delete -e "$SSH" migrations/ "$SSH_USER@$SSH_HOST:rasprobuy/migrations/"
           # SSH-сервер и веб-сервер Alwaysdata — разные машины, перезапуск только через API
-          $SSH "$SSH_USER@$SSH_HOST" bash -s <<'EOF'
+          $SSH "$SSH_USER@$SSH_HOST" bash -s "$GITHUB_SHA" <<'EOF'
             set -e
             . ~/.deploy.env
             url=$(grep -E "^PUBLIC_URL=" ~/rasprobuy/.env | cut -d= -f2-)
-            # /health отдаёт время запуска процесса: новый ответ = процесс действительно перезапустился
+            # /health отдаёт «ok <время запуска> <SHA>» и 500, если база не читается:
+            # новый ответ с нашим SHA ($1) = процесс перезапустился, работает новая сборка, база доступна
             before=$(curl -fs --max-time 20 "${url}health" || true)
             if ! curl -fsS -X POST --basic --user "$ALWAYSDATA_API_TOKEN account=$USER:" \
               "https://api.alwaysdata.com/v1/site/$RASPROBUY_SITE_ID/restart/"; then
@@ -58,7 +60,7 @@ jobs:
             for i in 1 2 3 4 5 6; do
               sleep 5
               now=$(curl -fs --max-time 20 "${url}health" || true)
-              [ -n "$now" ] && [ "$now" != "$before" ] && { echo "перезапущен, /health: $now (попытка $i)"; exit 0; }
+              [ "$now" != "$before" ] && [ "${now##* }" = "$1" ] && { echo "перезапущен, /health: $now (попытка $i)"; exit 0; }
             done
-            echo "::error::${url}health не отвечает или процесс не перезапустился (было: $before, стало: $now)"; exit 1
+            echo "::error::${url}health не отвечает, процесс не перезапустился или работает не та сборка (ждали: $1, было: $before, стало: $now)"; exit 1
           EOF
